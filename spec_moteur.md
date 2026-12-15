@@ -1,0 +1,374 @@
+# Spec — Machine à états du moteur Skull
+
+> **Statut :** draft v1 — aucune implémentation n'existe encore.
+> **Périmètre :** la machine à états du jeu uniquement. Pas de réseau, pas de protocole, pas de lobby, pas d'UI. Ces sujets auront leurs propres specs.
+> **Référence règles :** [regles_skull.md](regles_skull.md)
+
+---
+
+## 1. Principes directeurs
+
+### 1.1 Le moteur est une machine à états pure
+
+- Le moteur reçoit des **actions** (intentions de joueurs) et produit des **événements** (faits constatés).
+- Il ne connaît ni le réseau, ni les connexions, ni le temps réel. Les timeouts sont une préoccupation du serveur, pas du moteur.
+- À tout instant, la machine expose :
+  - l'état courant (phase + sous-état),
+  - la liste des **joueurs attendus** (ceux dont on attend une action),
+  - la liste des **actions légales** pour chacun.
+
+### 1.2 Un joueur attendu n'est pas toujours « le joueur dont c'est le tour »
+
+Le jeu de société physique contient plusieurs situations où l'acteur n'est pas le joueur courant :
+
+| Situation | Acteur |
+|---|---|
+| Pose du premier disque (phase 1) | **tous** les joueurs, simultanément |
+| Pose ou défi (phase 2) | le joueur courant, séquentiel |
+| Enchères (phase 3) | le joueur courant des enchères, séquentiel |
+| Révélation (phase 4) | le Challenger uniquement |
+| Crâne adverse retourné | **le propriétaire du crâne** (choisit le disque à défausser) |
+| Crâne propre retourné | le Challenger (choisit lui-même) |
+| Challenger éliminé sur son propre crâne | le Challenger éliminé (désigne le prochain premier joueur) |
+| Sursis *Dernière chance* | le joueur sur le point d'être éliminé |
+
+Conséquence de conception : le moteur ne doit pas modéliser « un tour » mais **un ensemble de joueurs attendus** (0, 1 ou plusieurs) à chaque état.
+
+### 1.3 Règles maison : points d'extension dès la conception
+
+Les règles maison ne sont pas encore définies, mais elles le seront. La machine doit donc être pilotée par une **configuration de règles** (`RulesConfig`) figée au démarrage de la partie et consultée à chaque point de décision. Tout comportement paramétrable identifié est marqué **[EXT]** dans cette spec.
+
+Principes :
+- Une règle maison ne doit jamais nécessiter de modifier la structure des états — seulement des gardes, des paramètres ou des sous-flux optionnels.
+- Les variantes sont des **flags combinables**, pas des modes exclusifs.
+- Toute règle officielle incertaine ou trou dans les règles (voir §8) est un candidat naturel à un flag.
+
+Configuration initiale connue :
+
+| Clé | Défaut officiel | Rôle |
+|---|---|---|
+| `challenges_to_win` | 2 | Nombre de défis réussis pour gagner |
+| `last_chance_disc` | false | Variante officielle *Dernière chance* |
+| `lone_skull_elimination` | true | Élimination du joueur dont le crâne solitaire est retourné |
+| `double_elimination_first_player` | *(trou de règle, cf. §8.3)* | Qui devient premier joueur si Challenger et propriétaire du crâne sont éliminés simultanément |
+
+### 1.4 Information cachée
+
+- La machine connaît tout (état omniscient).
+- La production de **vues filtrées par joueur** est une fonction séparée, hors périmètre de cette spec, mais la machine doit émettre des événements suffisamment précis pour permettre ce filtrage (ex. : l'événement « disque perdu » ne doit pas révéler la nature du disque dans sa partie publique).
+
+---
+
+## 2. Entités
+
+```
+Game
+├── config : RulesConfig
+├── players : Player[3..6]           (ordre circulaire fixe = ordre de table)
+├── first_player : PlayerId
+├── round_number : int
+├── state : StateMachineState
+└── winner : PlayerId | nil
+
+Player
+├── id
+├── hand : Disc[]                    (privé — visible du seul propriétaire)
+├── stack : Disc[]                   (pile ordonnée ; sommet = dernier posé)
+│                                    (nature et ordre secrets ; seul len(stack) est public)
+├── mat_flipped : bool               (true = 1 défi déjà remporté — public)
+├── challenges_won : int             (dérivé de mat_flipped en règles standard,
+│                                     mais nécessaire si challenges_to_win > 2) [EXT]
+├── has_last_chance : bool           (variante)
+└── eliminated : bool                (public)
+
+Disc : Flower | Skull | LastChance   (LastChance = variante, compte comme Flower)
+```
+
+**Invariant élimination :** un joueur est éliminé si et seulement si `len(hand) + len(stack) == 0` **ou** si la règle du crâne solitaire s'applique (§5.5). Un joueur éliminé ne reçoit plus jamais la main, ne pose plus, n'enchérit plus ; ses disques sont retirés du jeu.
+
+**Invariant participation :** chaque joueur non éliminé commence chaque manche avec au moins 1 disque (sinon il aurait déjà été éliminé).
+
+---
+
+## 3. Vue d'ensemble — les états
+
+```mermaid
+stateDiagram-v2
+    [*] --> GAME_SETUP
+    GAME_SETUP --> ROUND_PREP : démarrage partie
+    ROUND_PREP --> PLACE_OR_CHALLENGE : tous les joueurs ont posé
+    PLACE_OR_CHALLENGE --> PLACE_OR_CHALLENGE : joueur pose, joueur suivant
+    PLACE_OR_CHALLENGE --> BIDDING : défi lancé
+    BIDDING --> BIDDING : enchère / passe
+    BIDDING --> REVEAL_OWN : fin des enchères
+    REVEAL_OWN --> REVEAL_OTHERS : pile propre épuisée (fleurs)
+    REVEAL_OWN --> ROUND_END : pari atteint (réussite)
+    REVEAL_OWN --> PENALTY : crâne retourné
+    REVEAL_OTHERS --> REVEAL_OTHERS : fleur, continuer
+    REVEAL_OTHERS --> ROUND_END : pari atteint (réussite)
+    REVEAL_OTHERS --> PENALTY : crâne retourné
+    PENALTY --> LAST_CHANCE_OFFER : dernier disque perdu, variante active, disque dispo
+    PENALTY --> DESIGNATE_FIRST_PLAYER : challenger éliminé sur son propre crâne
+    PENALTY --> ROUND_END : sinon
+    LAST_CHANCE_OFFER --> ROUND_END
+    LAST_CHANCE_OFFER --> DESIGNATE_FIRST_PLAYER : refus + éliminé sur propre crâne
+    DESIGNATE_FIRST_PLAYER --> ROUND_END
+    ROUND_END --> GAME_END : victoire (2 défis / dernier survivant)
+    ROUND_END --> ROUND_PREP : manche suivante
+    GAME_END --> [*]
+```
+
+---
+
+## 4. Détail des états
+
+### 4.1 `GAME_SETUP`
+
+- **Entrée :** création de la partie.
+- **Rôle :** distribution des sets, tapis face vierge, choix du premier joueur.
+- **Acteurs attendus :** aucun dans le moteur — la composition de la partie (qui joue, ordre de table, pseudo) est fixée **avant** l'entrée dans le moteur, par le lobby. Le premier joueur initial est soit fourni, soit tiré au hasard (la règle officielle « a offert des fleurs récemment » est hors scope digital).
+- **[EXT]** le mode de sélection du premier joueur initial est paramétrable.
+- **Transition :** → `ROUND_PREP` (round_number = 1).
+
+### 4.2 `ROUND_PREP` — pose simultanée du premier disque
+
+- **Acteurs attendus :** **tous les joueurs non éliminés, simultanément**. Chacun doit poser exactement 1 disque de sa main, face cachée, sur son tapis (pile vide à cet instant).
+- **Actions légales :**
+  - `PlaceInitialDisc(player, disc)` — une seule fois par joueur et par manche. Le disque choisi est retiré de la main et devient le fond de la pile.
+- **Particularité :** c'est le seul état **non séquentiel** du jeu. Le moteur mémorise quels joueurs ont posé ; l'état ne se résout que lorsque tous ont posé.
+- **Note moteur :** le moteur n'impose aucun timeout. C'est le serveur qui décidera quoi faire d'un joueur absent (la spec protocole tranchera : forfait de manche ? élimination ? pause ?).
+- **Transition :** → `PLACE_OR_CHALLENGE`, joueur courant = premier joueur de la manche.
+
+### 4.3 `PLACE_OR_CHALLENGE` — pose ou défi
+
+- **Acteur attendu :** exactement 1 joueur (le joueur courant), en tournant dans le sens horaire parmi les joueurs **non éliminés**.
+- **Actions légales (exactement une) :**
+  - `PlaceDisc(player, disc)` — pose un disque de sa main au sommet de sa pile. **Illégal si la main est vide.**
+  - `StartChallenge(player, n)` — avec `1 ≤ n ≤ total_discs_on_mats`. **Toujours légal** (même main vide — c'est d'ailleurs alors l'unique action possible).
+- **Invariant anti-deadlock :** la partie ne peut pas se bloquer ici, car `StartChallenge` est toujours disponible. `total_discs_on_mats ≥ nb_joueurs_vivants ≥ 2` à ce stade.
+- **Transitions :**
+  - `PlaceDisc` → même état, joueur courant = joueur non éliminé suivant.
+  - `StartChallenge` → `BIDDING`. La phase de pose cesse **immédiatement** : plus aucun disque ne peut être ajouté cette manche.
+- **[EXT]** règle maison possible : imposer un minimum de disques posés avant de pouvoir lancer un défi (ex. « chacun doit avoir posé au moins 2 disques »).
+
+### 4.4 `BIDDING` — enchères
+
+- **Contexte :** `current_bid` (montant du défi initial), `current_bidder` (le lanceur), `passed` (ensemble des joueurs sortis des enchères).
+- **Acteur attendu :** exactement 1 joueur — en partant de la **gauche du lanceur** (sens horaire), en sautant les joueurs éliminés et ceux ayant passé.
+- **Actions légales :**
+  - `Bid(player, k)` avec `current_bid < k ≤ total_discs_on_mats`.
+  - `Pass(player)` — définitif pour la manche.
+- **Fin des enchères (court-circuit ou extinction) :**
+  1. Si un joueur annonce `k == total_discs_on_mats` → fin **immédiate**, ce joueur devient Challenger (personne ne peut surenchérir).
+  2. Si tous les autres joueurs non éliminés ont passé → `current_bidder` devient Challenger.
+- **Invariant :** il y a **toujours** un Challenger — au minimum le lanceur initial, qui ne peut pas « passer » sur son propre défi. (Le lanceur n'est jamais interrogé à nouveau sauf si d'autres surenchérissent ; s'il est interrogé et passe, c'est qu'il y a une enchère plus haute détenue par quelqu'un d'autre.)
+- **Transition :** → `REVEAL_OWN` avec `target = current_bid`, `revealed_count = 0`.
+- **[EXT]** règle maison possible : enchères limitées à un tour de table.
+
+### 4.5 `REVEAL_OWN` — révélation de la pile du Challenger
+
+- **Acteur attendu :** le Challenger uniquement.
+- **Actions légales :**
+  - `RevealNextOwnDisc()` — retourne le disque au sommet de sa propre pile. **Obligatoire : aucune autre action possible** tant que la pile propre n'est pas épuisée et le pari non atteint.
+- **Résolution à chaque révélation :**
+  - `revealed_count += 1`.
+  - Si le disque est un **crâne** → arrêt immédiat, → `PENALTY` avec `skull_owner = challenger`.
+  - Si `revealed_count == target` → défi réussi, → `ROUND_END` (succès). Cela peut arriver **avant** d'avoir épuisé sa pile (cas `target < len(stack)`).
+  - Si la pile propre est épuisée (toutes fleurs) et `revealed_count < target` → → `REVEAL_OTHERS`.
+- **Note :** le crâne retourné est public — tous voient qu'un crâne a été retourné et chez qui. Ce qui reste secret : tout le reste.
+
+### 4.6 `REVEAL_OTHERS` — révélation chez les adversaires
+
+- **Acteur attendu :** le Challenger uniquement.
+- **Actions légales :**
+  - `RevealOpponentDisc(target_player)` — retourne le disque au sommet de la pile du joueur adverse choisi. Légal uniquement si ce joueur a encore des disques empilés. **Choix libre** : il n'est pas obligé de vider un tapis avant d'en changer.
+- **Résolution identique :**
+  - Fleur : `revealed_count += 1` ; si `== target` → → `ROUND_END` (succès).
+  - Crâne → arrêt immédiat, → `PENALTY` avec `skull_owner = target_player`.
+- **Invariant numérique :** l'épuisement total des disques avant d'atteindre `target` est **impossible** (le pari est borné par le total des disques, aucun disque ne quitte la table pendant la révélation). Le moteur doit néanmoins contenir une assertion défensive.
+
+### 4.7 `PENALTY` — défausse d'un disque du Challenger
+
+État à sous-flux selon le propriétaire du crâne :
+
+#### 4.7a. Crâne adverse (`skull_owner ≠ challenger`)
+
+1. Les disques du Challenger — sa main **et** sa pile — sont rassemblés et mélangés (le mélange est un fait moteur, pas une action).
+2. **Acteur attendu : le propriétaire du crâne.**
+   - Action : `PickDiscToDiscard(index)` — choix aveugle d'une position parmi les disques étalés du Challenger.
+   - **Note de conception :** comme le choix est fait sans aucune information, un tirage aléatoire côté moteur serait mathématiquement équivalent. Le choix manuel est conservé pour le « rituel » et l'expérience joueur. **[EXT]** flag `auto_random_discard` possible.
+3. Le disque choisi est **retiré définitivement** du jeu. Sa nature est révélée **au Challenger uniquement** (l'événement public dit « le Challenger perd 1 disque », l'événement privé dit lequel).
+4. Le Challenger récupère ses disques restants en main. Sa pile est vide.
+
+#### 4.7b. Crâne propre (`skull_owner == challenger`)
+
+1. Le Challenger rassemble pareillement tous ses disques.
+2. **Acteur attendu : le Challenger.**
+   - Action : `ChooseDiscToDiscard(disc)` — il choisit en connaissance de cause (il voit sa main ; les disques de la pile redeviennent consultables à ce moment-là puisqu'il les reprend en main).
+3. Même retrait définitif, même secret vis-à-vis des autres.
+
+#### 4.7c. Vérification d'élimination (dans les deux cas)
+
+Après la défausse :
+
+- **Si le Challenger a encore ≥ 1 disque** → détermination du premier joueur :
+  - premier joueur suivant = le **Challenger** → `ROUND_END` (échec).
+- **Si le Challenger n'a plus aucun disque** → il devrait être éliminé :
+  - Si variante *Dernière chance* active **et** disque encore disponible → `LAST_CHANCE_OFFER`.
+  - Sinon → élimination effective, puis :
+    - crâne adverse → premier joueur suivant = **propriétaire du crâne** → `ROUND_END` ;
+    - crâne propre → → `DESIGNATE_FIRST_PLAYER`.
+  - **Attention (cf. §5.5) :** si le crâne retourné était le **crâne solitaire** d'un adversaire, cet adversaire est lui aussi éliminé — indépendamment de la défausse. Voir le trou de règle §8.3 si les deux éliminations coïncident.
+
+#### 4.7d. Cas limite : pile ou main vide au moment de la défausse ?
+
+Impossible : pour retourner un crâne, il faut des disques en jeu, et le Challenger en a toujours au moins un au total avant la défausse. Assertion défensive.
+
+### 4.8 `LAST_CHANCE_OFFER` — variante [EXT]
+
+- **Condition d'entrée :** Challenger à zéro disque après défausse, `last_chance_disc == true` dans la config, disque encore disponible (jamais utilisé cette partie).
+- **Acteur attendu :** le Challenger (menacé d'élimination).
+- **Actions légales :**
+  - `TakeLastChance()` → il repart avec exactement 1 disque *Dernière chance* en main (compte comme une Fleur à tous égards). Le disque est marqué `in_use` et ne pourra plus jamais être repris par personne d'autre.
+  - `RefuseLastChance()` → élimination normale (le disque reste disponible au centre !).
+- **Si le détenteur perd ensuite ce disque** lors d'une future pénalité : il est éliminé et le disque est retiré du jeu (`consumed`).
+- **Questions de règle maison à trancher** (les règles officielles ne précisent pas) :
+  - le refus est-il réellement autorisé ? (lecture stricte : « il peut s'emparer » → oui, c'est un choix) ;
+  - le disque *Dernière chance* posé sur le tapis et jamais retourné en fin de manche revient-il en main normalement ? (logique : oui, c'est une Fleur comme les autres).
+
+### 4.9 `DESIGNATE_FIRST_PLAYER`
+
+- **Condition d'entrée :** Challenger éliminé en retournant son **propre** crâne.
+- **Acteur attendu :** le Challenger éliminé (dernière action avant de quitter la partie).
+- **Action légale :** `DesignateFirstPlayer(player)` — parmi les joueurs non éliminés.
+- **Transition :** → `ROUND_END`.
+
+### 4.10 `ROUND_END` — fin de manche
+
+État transitoire (aucun acteur attendu, résolution immédiate par le moteur) :
+
+1. **Récupération :** chaque joueur non éliminé reprend tous ses disques en main. **Aucun disque non retourné n'est révélé** — le moteur ne doit pas émettre d'événement dévoilant leur nature.
+2. **Vérification crâne solitaire (§5.5)** si pas déjà traitée.
+3. **Vérifications de victoire, dans l'ordre :**
+   - si succès et `challenges_won(challenger) == challenges_to_win` → `GAME_END`, winner = Challenger ;
+   - si un seul joueur non éliminé reste → `GAME_END`, winner = ce joueur.
+4. **Sinon :** fixation du premier joueur suivant selon la table §5.4, `round_number += 1`, → `ROUND_PREP`.
+
+### 4.11 `GAME_END`
+
+- État terminal. `winner` renseigné. Le moteur n'accepte plus aucune action.
+
+---
+
+## 5. Règles transverses et tables de décision
+
+### 5.1 Table du premier joueur suivant
+
+| Issue de la manche | Premier joueur suivant |
+|---|---|
+| Défi réussi, partie continue | le Challenger |
+| Défi raté, Challenger non éliminé | le Challenger |
+| Défi raté sur crâne adverse, Challenger éliminé | le propriétaire du crâne |
+| Défi raté sur crâne propre, Challenger éliminé | joueur désigné par le Challenger éliminé (`DESIGNATE_FIRST_PLAYER`) |
+| Challenger **et** propriétaire du crâne éliminés simultanément | **trou de règle officielle** — cf. §8.3, flag `double_elimination_first_player` |
+
+### 5.2 Incrémentation des défis réussis
+
+- `challenges_to_win == 2` (défaut) : le succès bascule `mat_flipped` false→true ; si déjà true, victoire immédiate. `challenges_won` ne dépasse jamais 2, la partie est finie.
+- **[EXT]** si `challenges_to_win > 2` (règle maison pour parties plus longues) : `mat_flipped` n'est plus suffisant, d'où le compteur `challenges_won` sur le joueur. En règles standard, les deux restent cohérents (`challenges_won = mat_flipped ? 1 : 0`, puis 2 = victoire).
+
+### 5.3 Total des disques « sur la table »
+
+`total_discs_on_mats = Σ len(stack)` pour tous les joueurs **non éliminés**. Les disques en main ne comptent pas. Ce total est public et borne les enchères. Il ne change plus dès l'entrée dans `BIDDING`.
+
+### 5.4 Règle du crâne solitaire
+
+- Un joueur dont le **seul disque restant** (main + pile confondues) est un crâne **n'est pas éliminé** tant que ce crâne n'est pas retourné.
+- Si ce crâne est posé puis **retourné par quiconque** (adversaire ou lui-même) → élimination immédiate de ce joueur, même si ce n'est pas lui qui subit la pénalité.
+- **Point de vigilance moteur :** cette élimination s'applique au **propriétaire** du crâne, qui n'est pas le Challenger dans le cas général. Le cas « Challenger et propriétaire éliminés le même tour » est possible (§8.3).
+- **[EXT]** `lone_skull_elimination` permet de désactiver cette règle (déconseillé : risque de partie sans fin — voir §8.4).
+
+### 5.5 Ce qui est public vs privé (rappel pour la future spec protocole)
+
+| Information | Visibilité |
+|---|---|
+| Nombre de disques sur chaque tapis | public |
+| Nombre de disques en main de chaque joueur | public (déductible : total connu − posés − perdus… en fait non — voir §8.5) |
+| Nature/ordre des piles | secret total, même pour le propriétaire |
+| Main d'un joueur | privée à ce joueur |
+| Crâne retourné pendant une révélation | public |
+| Nature du disque défaussé en pénalité | privée au Challenger (s'il se défausse lui-même) ou privée au Challenger uniquement même si c'est l'adversaire qui a choisi — à confirmer cf. §8.2 |
+| `mat_flipped`, éliminations, enchères | public |
+
+---
+
+## 6. Catalogue des actions (interface du moteur)
+
+| Action | État(s) où légale | Acteur |
+|---|---|---|
+| `PlaceInitialDisc(disc)` | `ROUND_PREP` | chaque joueur non éliminé, une fois |
+| `PlaceDisc(disc)` | `PLACE_OR_CHALLENGE` | joueur courant (main non vide) |
+| `StartChallenge(n)` | `PLACE_OR_CHALLENGE` | joueur courant |
+| `Bid(k)` | `BIDDING` | joueur d'enchère courant |
+| `Pass()` | `BIDDING` | joueur d'enchère courant |
+| `RevealNextOwnDisc()` | `REVEAL_OWN` | Challenger |
+| `RevealOpponentDisc(target)` | `REVEAL_OTHERS` | Challenger |
+| `PickDiscToDiscard(index)` | `PENALTY` (crâne adverse) | propriétaire du crâne |
+| `ChooseDiscToDiscard(disc)` | `PENALTY` (crâne propre) | Challenger |
+| `TakeLastChance()` / `RefuseLastChance()` | `LAST_CHANCE_OFFER` | Challenger éliminé |
+| `DesignateFirstPlayer(player)` | `DESIGNATE_FIRST_PLAYER` | Challenger éliminé |
+
+Toute action reçue dans un état où elle est illégale, ou par un acteur non attendu, est **rejetée sans effet** (erreur explicite, pas de mutation).
+
+---
+
+## 7. Invariants que le moteur doit garantir (base de la future suite de tests)
+
+1. Un joueur éliminé ne peut plus jamais être acteur ni cible d'enchère.
+2. Le total `len(hand) + len(stack)` d'un joueur ne diminue que par une défausse de pénalité — jamais autrement.
+3. Il existe toujours exactement un Challenger à la fin des enchères.
+4. `target` ne dépasse jamais le total des disques sur la table.
+5. Pendant `REVEAL_*`, l'ordre de révélation de la pile propre est strictement sommet→base, sans saut.
+6. La pose de disques est impossible après le premier `StartChallenge` de la manche.
+7. Un joueur ayant passé ne peut plus enchérir de la manche.
+8. En fin de manche, tous les disques non perdus reviennent dans les mains de leurs propriétaires.
+9. La partie se termine toujours : par victoire de défi, ou par éliminations — cf. §8.4 pour le cas pathologique.
+10. Les événements publics ne révèlent jamais la nature d'un disque caché.
+
+---
+
+## 8. Trous de règles et questions ouvertes
+
+*(Les règles officielles ne couvrent pas tout ; ces points doivent être tranchés — potentiellement en règles maison paramétrables.)*
+
+### 8.1 Le Challenger peut-il lancer un défi alors qu'il n'a rien posé en phase 2 ?
+Oui — le défi minimum est 1 et ne dépend pas de sa propre pile. Pas de trou, mais à couvrir en test (bluff total).
+
+### 8.2 Qui sait quel disque a été défaussé quand l'adversaire choisit ?
+Lecture officielle : « retiré définitivement du jeu sans être montré à quiconque (**seul le Challenger sait** s'il a perdu une Fleur ou son Crâne) ». Donc même le propriétaire du crâne — qui a pourtant physiquement choisi le disque — ne le voit pas. À implémenter ainsi, mais interaction subtile : le propriétaire du crâne peut **déduire** partiellement (ex. si le Challenger joue encore agressivement ensuite…). Pas un problème moteur, juste une confirmation de filtrage.
+
+### 8.3 ⚠️ Double élimination simultanée
+Scénario : le Challenger retourne le crâne d'un adversaire **dont c'était le dernier disque** (crâne solitaire → adversaire éliminé) **et** perd lui-même son dernier disque à la défausse (→ Challenger éliminé). La règle dit « le joueur chez qui le crâne a été retourné devient premier joueur » — mais il est éliminé ! Non couvert officiellement.
+**Proposition par défaut (flag `double_elimination_first_player`)** : le premier joueur est le prochain joueur non éliminé dans le sens horaire après le Challenger. Alternatives : désignation par le Challenger, ou par le propriétaire avant son départ.
+
+### 8.4 ⚠️ Partie sans fin théorique si `lone_skull_elimination` désactivé
+Deux joueurs à un seul crâne chacun peuvent passer éternellement. Le serveur devra de toute façon prévoir une limite de manches ou d'inactivité — hors scope moteur, à noter dans la future spec serveur.
+
+### 8.5 Le nombre de disques en main est-il public ?
+Physiquement, les disques en main sont cachés derrière/tenus — leur **nombre** n'est pas explicitement public dans les règles, mais il est en partie déductible du nombre de pertes subies (publiques). Décision à prendre pour le digital : afficher le nombre exact (plus simple, quasi équivalent) ou le masquer. **[EXT]**
+
+### 8.6 Reconnexion / joueur absent
+Hors scope moteur (le moteur ne connaît pas le temps), mais la spec serveur devra choisir : la partie se fige, ou le joueur absent est passé/éliminé. À noter comme contrainte de conception : **tout état attendant un acteur unique doit pouvoir être mis en pause indéfiniment** — ce qui est naturel dans cette machine puisque rien ne progresse sans action.
+
+### 8.7 Ordre de résolution si plusieurs événements de fin coïncident
+Ex. : le Challenger atteint son pari (victoire de défi → il gagne) **au moment même** où il ne resterait qu'un survivant ? En pratique impossible de coïncider sur le même disque, mais l'ordre de vérification de `ROUND_END` (succès d'abord, survivants ensuite) est fixé arbitrairement — cohérent avec l'esprit des règles.
+
+---
+
+## 9. Hors périmètre (specs à venir)
+
+- Protocole réseau / vues filtrées par joueur / sérialisation.
+- Lobby, rooms, reconnexion, timeouts, joueurs absents.
+- Persistance, statistiques, comptes.
+- Client mobile, rendu, 3D.
+- IA / bots.
