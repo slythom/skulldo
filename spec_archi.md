@@ -3,6 +3,7 @@
 > **Statut :** draft v1 — décisions figées, aucune implémentation n'existe encore.
 > **Référence règles :** [regles_skull.md](regles_skull.md)
 > **Référence moteur :** [spec_moteur.md](spec_moteur.md)
+> **Référence protocole :** [spec_protocole.md](spec_protocole.md)
 
 ---
 
@@ -44,7 +45,7 @@
 | Serveur | **Go** (net/http + websocket) | Même langage que le moteur — un seul binaire, un seul `go.mod`. |
 | Client | **Godot 4.8** (GDScript) | Moteur 2D natif, exports iOS/Android propres, écosystème et assets larges. Le client est une **vue** : aucun état de jeu métier. |
 | Protocole | **WebSocket + JSON** | Simple à debugger. À migrer en binaire/MessagePack plus tard si besoin perf (non requis pour un jeu de plateau). |
-| Persistance | **à décider** (spec ultérieure) | Statistiques, comptes, historique — hors scope initial. |
+| Persistance | **à décider** (spec_persistance) | Comptes requis dès la v1 ; statistiques et historique à préciser. |
 
 ## 3. Découpage du serveur
 
@@ -68,26 +69,15 @@ Règles de dépendance strictes :
 - `session` connaît `engine` et `protocol`, jamais l'inverse.
 - `view` est la **seule** couche qui produit ce que voient les clients — le filtrage d'information cachée (§5.5 de la spec moteur) vit ici et nulle part ailleurs.
 
-## 4. Contrat client ↔ serveur (esquisse)
+## 4. Contrat client ↔ serveur
 
-La spec protocole complète reste à écrire (cf. §9 de la spec moteur). L'esquisse :
+Le contrat complet (transport WebSocket, comptes, lobby/rooms, actions, événements, vues, erreurs, versionnement) est spécifié dans [spec_protocole.md](spec_protocole.md). Rappel des principes :
 
-**Client → serveur** (actions, reprenant le catalogue du §6 de la spec moteur) :
-
-```json
-{ "type": "action", "action": "StartChallenge", "args": { "n": 3 } }
-```
-
-**Serveur → client** (deux flux) :
-
-```json
-{ "type": "view",   "view": { "state": "PLACE_OR_CHALLENGE", "expected": [...], "legal_actions": {...} } }
-{ "type": "event",  "event": { "kind": "DiscPlaced", "player": 2 } }
-```
-
-- Chaque client reçoit **sa** vue filtrée : sa main, les infos publiques, jamais la main/pile des autres.
+- **Client → serveur** : `hello`, comptes, lobby/rooms, puis `action` (`{ "type": "action", "action": "StartChallenge", "args": { "n": 3 } }`). L'acteur est déduit de la session, jamais du payload.
+- **Serveur → client** : snapshots complets `view` filtrés par joueur (après chaque action), `event` non autoritaires pour l'animation/feedback, ainsi que `room`, `session`, `welcome`, `error`.
+- Chaque client reçoit **sa** vue filtrée : sa main, les infos publiques, jamais la main/pile des autres (visibilité : [spec_moteur.md](spec_moteur.md) §5.5 ; filtrage : [spec_protocole.md](spec_protocole.md) §7.6).
 - Les événements publics ne révèlent jamais la nature d'un disque caché (invariant §7.10).
-- `view` est renvoyée après chaque action ; `event` pour l'animation/feedback.
+- `view` porte un `seq` monotone par room ; pour une même action, les `event` précèdent la `view`.
 
 ## 5. Responsabilités du client Godot
 
@@ -102,22 +92,23 @@ Ce que la spec moteur exclut explicitement mais que le serveur doit couvrir :
 
 | Sujet | Décision |
 |---|---|
-| Timeouts / joueur absent | La machine peut attendre indéfiniment (§8.6) — le serveur choisit : pause, forfait, ou élimination. **À spécifier.** |
-| Partie sans fin (§8.4) | Le serveur impose une limite de manches ou de temps si `lone_skull_elimination` est off. |
-| Lobby / rooms / comptes | Specs dédiées à venir. |
+| Timeouts / joueur absent | La machine peut attendre indéfiniment (§8.6) — le serveur choisit : pause, forfait, ou élimination. En v1, le protocole conserve le siège sans forfait automatique ([spec_protocole.md](spec_protocole.md) §6.5) ; la politique reste à spécifier dans `spec_session`. |
+| Partie sans fin (§8.4) | Le serveur impose une limite de manches ou de temps si `lone_skull_elimination` est off (à préciser dans `spec_session`). |
+| Lobby / rooms / comptes | Couverts par [spec_protocole.md](spec_protocole.md) ; la persistance relève de `spec_persistance`. |
 | Règles maison | Passées via `RulesConfig` figée au démarrage de partie (§1.3). |
 
 ## 7. Phases de réalisation suggérées
 
 1. **Moteur Go** : implémenter `spec_moteur.md`, tests sur les invariants §7. Aucun réseau.
 2. **Protocole + session** : WebSocket, une room = une partie, actions → événements → vues.
-3. **Client Godot minimal** : plateau, poser/揭示er, débogage via deux clients.
+3. **Client Godot minimal** : plateau, poser/révéler, débogage via deux clients.
 4. **Juice** : animations, particules, sons.
 5. Lobby, persistance, mobile packaging (Capacitor non requis — Godot exporte en natif).
 
-## 8. Hors périmètre (rappel)
+## 8. Hors périmètre de cette spec (rappel)
 
-- Protocole détaillé (schéma JSON complet, versioning).
-- Lobby, comptes, persistance, statistiques.
+- Protocole détaillé (schéma JSON complet, versioning) → [spec_protocole.md](spec_protocole.md).
+- Lobby, rooms, comptes → [spec_protocole.md](spec_protocole.md).
+- Persistance, statistiques → `spec_persistance` (à écrire).
 - Bots/IA, spectateurs, replays.
 - Règles maison (flags `RulesConfig` définis au fur et à mesure).

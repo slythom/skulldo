@@ -1,8 +1,9 @@
 # Spec — Machine à états du moteur Skull
 
 > **Statut :** draft v1 — aucune implémentation n'existe encore.
-> **Périmètre :** la machine à états du jeu uniquement. Pas de réseau, pas de protocole, pas de lobby, pas d'UI. Ces sujets auront leurs propres specs.
+> **Périmètre :** la machine à états du jeu uniquement. Pas de réseau, pas de protocole, pas de lobby, pas d'UI. Ces sujets sont couverts par [spec_protocole.md](spec_protocole.md) et les specs dédiées.
 > **Référence règles :** [regles_skull.md](regles_skull.md)
+> **Référence protocole :** [spec_protocole.md](spec_protocole.md)
 
 ---
 
@@ -55,7 +56,7 @@ Configuration initiale connue :
 ### 1.4 Information cachée
 
 - La machine connaît tout (état omniscient).
-- La production de **vues filtrées par joueur** est une fonction séparée, hors périmètre de cette spec, mais la machine doit émettre des événements suffisamment précis pour permettre ce filtrage (ex. : l'événement « disque perdu » ne doit pas révéler la nature du disque dans sa partie publique).
+- La production de **vues filtrées par joueur** est une fonction séparée, hors périmètre de cette spec, mais la machine doit émettre des événements suffisamment précis pour permettre ce filtrage (ex. : l'événement « disque perdu » ne doit pas révéler la nature du disque dans sa partie publique). Mise en œuvre : [spec_protocole.md](spec_protocole.md) §7.6 et §8.2.
 
 ---
 
@@ -136,7 +137,7 @@ stateDiagram-v2
 - **Actions légales :**
   - `PlaceInitialDisc(player, disc)` — une seule fois par joueur et par manche. Le disque choisi est retiré de la main et devient le fond de la pile.
 - **Particularité :** c'est le seul état **non séquentiel** du jeu. Le moteur mémorise quels joueurs ont posé ; l'état ne se résout que lorsque tous ont posé.
-- **Note moteur :** le moteur n'impose aucun timeout. C'est le serveur qui décidera quoi faire d'un joueur absent (la spec protocole tranchera : forfait de manche ? élimination ? pause ?).
+- **Note moteur :** le moteur n'impose aucun timeout. C'est le serveur qui décidera quoi faire d'un joueur absent (la spec session tranchera : forfait de manche ? élimination ? pause ? ; en v1, [spec_protocole.md](spec_protocole.md) §6.5 conserve le siège sans forfait automatique).
 - **Transition :** → `PLACE_OR_CHALLENGE`, joueur courant = premier joueur de la manche.
 
 ### 4.3 `PLACE_OR_CHALLENGE` — pose ou défi
@@ -288,16 +289,18 @@ Impossible : pour retourner un crâne, il faut des disques en jeu, et le Challen
 - **Point de vigilance moteur :** cette élimination s'applique au **propriétaire** du crâne, qui n'est pas le Challenger dans le cas général. Le cas « Challenger et propriétaire éliminés le même tour » est possible (§8.3).
 - **[EXT]** `lone_skull_elimination` permet de désactiver cette règle (déconseillé : risque de partie sans fin — voir §8.4).
 
-### 5.5 Ce qui est public vs privé (rappel pour la future spec protocole)
+### 5.5 Ce qui est public vs privé
+
+Table de référence pour le filtrage des vues ; mise en œuvre dans [spec_protocole.md](spec_protocole.md) §7.6.
 
 | Information | Visibilité |
 |---|---|
-| Nombre de disques sur chaque tapis | public |
-| Nombre de disques en main de chaque joueur | public (déductible : total connu − posés − perdus… en fait non — voir §8.5) |
+| Nombre de disques sur chaque tapis | public (`players[].stack_count`) |
+| Nombre de disques en main de chaque joueur | public (`players[].hand_count`) — décision §8.5 |
 | Nature/ordre des piles | secret total, même pour le propriétaire |
-| Main d'un joueur | privée à ce joueur |
+| Main d'un joueur | privée à ce joueur (`self.hand`) |
 | Crâne retourné pendant une révélation | public |
-| Nature du disque défaussé en pénalité | privée au Challenger (s'il se défausse lui-même) ou privée au Challenger uniquement même si c'est l'adversaire qui a choisi — à confirmer cf. §8.2 |
+| Nature du disque défaussé en pénalité | privée au Challenger uniquement, même si c'est l'adversaire qui a choisi — décision §8.2, implémenté par `DiscDiscarded.disc` ([spec_protocole.md](spec_protocole.md) §8.2) |
 | `mat_flipped`, éliminations, enchères | public |
 
 ---
@@ -345,20 +348,20 @@ Toute action reçue dans un état où elle est illégale, ou par un acteur non a
 Oui — le défi minimum est 1 et ne dépend pas de sa propre pile. Pas de trou, mais à couvrir en test (bluff total).
 
 ### 8.2 Qui sait quel disque a été défaussé quand l'adversaire choisit ?
-Lecture officielle : « retiré définitivement du jeu sans être montré à quiconque (**seul le Challenger sait** s'il a perdu une Fleur ou son Crâne) ». Donc même le propriétaire du crâne — qui a pourtant physiquement choisi le disque — ne le voit pas. À implémenter ainsi, mais interaction subtile : le propriétaire du crâne peut **déduire** partiellement (ex. si le Challenger joue encore agressivement ensuite…). Pas un problème moteur, juste une confirmation de filtrage.
+Lecture officielle : « retiré définitivement du jeu sans être montré à quiconque (**seul le Challenger sait** s'il a perdu une Fleur ou son Crâne) ». Donc même le propriétaire du crâne — qui a pourtant physiquement choisi le disque — ne le voit pas. À implémenter ainsi, mais interaction subtile : le propriétaire du crâne peut **déduire** partiellement (ex. si le Challenger joue encore agressivement ensuite…). Pas un problème moteur, juste une confirmation de filtrage : implémenté par `DiscDiscarded.disc`, envoyé uniquement au Challenger ([spec_protocole.md](spec_protocole.md) §8.2).
 
 ### 8.3 ⚠️ Double élimination simultanée
 Scénario : le Challenger retourne le crâne d'un adversaire **dont c'était le dernier disque** (crâne solitaire → adversaire éliminé) **et** perd lui-même son dernier disque à la défausse (→ Challenger éliminé). La règle dit « le joueur chez qui le crâne a été retourné devient premier joueur » — mais il est éliminé ! Non couvert officiellement.
-**Proposition par défaut (flag `double_elimination_first_player`)** : le premier joueur est le prochain joueur non éliminé dans le sens horaire après le Challenger. Alternatives : désignation par le Challenger, ou par le propriétaire avant son départ.
+**Proposition par défaut (flag `double_elimination_first_player`)** : le premier joueur est le prochain joueur non éliminé dans le sens horaire après le Challenger. Alternatives : désignation par le Challenger, ou par le propriétaire avant son départ. Valeurs protocolaires : `next_after_challenger` (défaut), `challenger_designates`, `skull_owner_designates` ([spec_protocole.md](spec_protocole.md) §6.4).
 
 ### 8.4 ⚠️ Partie sans fin théorique si `lone_skull_elimination` désactivé
-Deux joueurs à un seul crâne chacun peuvent passer éternellement. Le serveur devra de toute façon prévoir une limite de manches ou d'inactivité — hors scope moteur, à noter dans la future spec serveur.
+Deux joueurs à un seul crâne chacun peuvent passer éternellement. Le serveur devra de toute façon prévoir une limite de manches ou d'inactivité — hors scope moteur, à traiter dans la spec session (à écrire).
 
-### 8.5 Le nombre de disques en main est-il public ?
-Physiquement, les disques en main sont cachés derrière/tenus — leur **nombre** n'est pas explicitement public dans les règles, mais il est en partie déductible du nombre de pertes subies (publiques). Décision à prendre pour le digital : afficher le nombre exact (plus simple, quasi équivalent) ou le masquer. **[EXT]**
+### 8.5 Le nombre de disques en main est-il public ? — **tranché : oui**
+Physiquement, les disques en main sont cachés derrière/tenus — leur **nombre** n'est pas explicitement public dans les règles, mais il est en grande partie déductible du nombre de pertes subies (publiques). Décision v1 : le nombre exact est **public** et exposé dans la vue par `players[].hand_count` ([spec_protocole.md](spec_protocole.md) §7.3) ; le contenu de la main reste privé au propriétaire (`self.hand`). Plus simple, quasi équivalent à la déduction naturelle, et cohérent avec un client sans calcul de règle. Pas de flag `[EXT]` en v1.
 
 ### 8.6 Reconnexion / joueur absent
-Hors scope moteur (le moteur ne connaît pas le temps), mais la spec serveur devra choisir : la partie se fige, ou le joueur absent est passé/éliminé. À noter comme contrainte de conception : **tout état attendant un acteur unique doit pouvoir être mis en pause indéfiniment** — ce qui est naturel dans cette machine puisque rien ne progresse sans action.
+Hors scope moteur (le moteur ne connaît pas le temps), mais la spec session devra choisir : la partie se fige, ou le joueur absent est passé/éliminé. En v1, [spec_protocole.md](spec_protocole.md) §6.5 conserve le siège et la partie attend, sans forfait automatique. À noter comme contrainte de conception : **tout état attendant un acteur unique doit pouvoir être mis en pause indéfiniment** — ce qui est naturel dans cette machine puisque rien ne progresse sans action.
 
 ### 8.7 Ordre de résolution si plusieurs événements de fin coïncident
 Ex. : le Challenger atteint son pari (victoire de défi → il gagne) **au moment même** où il ne resterait qu'un survivant ? En pratique impossible de coïncider sur le même disque, mais l'ordre de vérification de `ROUND_END` (succès d'abord, survivants ensuite) est fixé arbitrairement — cohérent avec l'esprit des règles.
@@ -367,8 +370,8 @@ Ex. : le Challenger atteint son pari (victoire de défi → il gagne) **au momen
 
 ## 9. Hors périmètre (specs à venir)
 
-- Protocole réseau / vues filtrées par joueur / sérialisation.
-- Lobby, rooms, reconnexion, timeouts, joueurs absents.
-- Persistance, statistiques, comptes.
-- Client mobile, rendu, 3D.
-- IA / bots.
+- Protocole réseau, vues filtrées, comptes, lobby/rooms → couverts par [spec_protocole.md](spec_protocole.md).
+- Timeouts, joueurs absents, limites de manches → `spec_session` (à écrire).
+- Persistance, statistiques → `spec_persistance` (à écrire).
+- Client Godot (rendu, 3D, mobile) → `spec_client` (à écrire).
+- IA / bots, spectateurs, replays.
