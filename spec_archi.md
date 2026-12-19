@@ -4,6 +4,7 @@
 > **Référence règles :** [regles_skull.md](regles_skull.md)
 > **Référence moteur :** [spec_moteur.md](spec_moteur.md)
 > **Référence protocole :** [spec_protocole.md](spec_protocole.md)
+> **Référence session :** [spec_session.md](spec_session.md)
 
 ---
 
@@ -92,9 +93,9 @@ Ce que la spec moteur exclut explicitement mais que le serveur doit couvrir :
 
 | Sujet | Décision |
 |---|---|
-| Timeouts / joueur absent | La machine peut attendre indéfiniment (§8.6) — le serveur choisit : pause, forfait, ou élimination. En v1, le protocole conserve le siège sans forfait automatique ([spec_protocole.md](spec_protocole.md) §6.5) ; la politique reste à spécifier dans `spec_session`. |
-| Partie sans fin (§8.4) | Le serveur impose une limite de manches ou de temps si `lone_skull_elimination` est off (à préciser dans `spec_session`). |
-| Lobby / rooms / comptes | Couverts par [spec_protocole.md](spec_protocole.md) ; la persistance relève de `spec_persistance`. |
+| Timeouts / joueur absent | Délai de grâce de 60 s (configurable) après déconnexion puis forfait automatique ; message explicite `forfeit` ; timers suspendus si aucun joueur non éliminé n'est connecté ; TTL de room 30 min sans membre connecté ([spec_session.md](spec_session.md) §2-4). |
+| Partie sans fin (§8.4) | Sans objet en v1 : `lone_skull_elimination=false` est retiré de `RulesConfig` ; la règle du crâne solitaire est toujours active, ce qui garantit la terminaison sans plafond de manches. |
+| Lobby / rooms / comptes | Protocole et messages couverts par [spec_protocole.md](spec_protocole.md) ; cycle de vie des rooms et timers par [spec_session.md](spec_session.md) ; persistance par `spec_persistance`. |
 | Règles maison | Passées via `RulesConfig` figée au démarrage de partie (§1.3). |
 
 ## 7. Phases de réalisation suggérées

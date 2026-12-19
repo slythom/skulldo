@@ -2,7 +2,7 @@
 
 > **Statut :** draft v1 — décisions figées, aucune implémentation n'existe encore.
 > **Périmètre :** tout le réseau : transport WebSocket, cycle de connexion, comptes, lobby/rooms, partie (actions, événements, vues).
-> **Références :** [regles_skull.md](regles_skull.md) · [spec_moteur.md](spec_moteur.md) · [spec_archi.md](spec_archi.md)
+> **Références :** [regles_skull.md](regles_skull.md) · [spec_moteur.md](spec_moteur.md) · [spec_archi.md](spec_archi.md) · [spec_session.md](spec_session.md)
 > **Dépendance :** les comptes étant requis dès la v1, la persistance (spec_persistance) devient un prérequis de mise en œuvre.
 
 **Décisions structurantes actées :**
@@ -44,7 +44,7 @@
 
 ### 1.5 Périmètre réseau complet
 
-Cette spec couvre tous les messages réseau : handshake, comptes, lobby/rooms, partie. Les politiques de temps (timeouts, forfait, joueur absent) et la persistance relèvent respectivement de `spec_session` et `spec_persistance` ; le protocole prévoit leurs points d'accroche.
+Cette spec couvre tous les messages réseau : handshake, comptes, lobby/rooms, partie. Les politiques de temps (timeouts, forfait, joueur absent, TTL) et la persistance relèvent respectivement de [spec_session.md](spec_session.md) et `spec_persistance` ; le protocole prévoit leurs points d'accroche.
 
 ---
 
@@ -115,7 +115,7 @@ Le motif (`reason`) est informatif et non contractuel.
 ### 3.2 `seq`
 
 - Chaque room possède un compteur `seq` entier, initialisé à `0` à la création de la room, **monotone et jamais réinitialisé** tant que la room vit (y compris entre deux parties / rematch).
-- `start_game` consomme le premier `seq` (`1`) pour la vue initiale ; chaque **action de jeu acceptée** consomme ensuite le `seq` suivant (y compris `PlaceInitialDisc` d'un seul joueur en `ROUND_PREP`).
+- `start_game` consomme le premier `seq` (`1`) pour la vue initiale ; chaque **action de jeu acceptée** consomme ensuite le `seq` suivant (y compris `PlaceInitialDisc` d'un seul joueur en `ROUND_PREP` et `forfeit`).
 - Les événements et la vue produits par une même action portent tous le **même `seq`** (celui de la vue résultante).
 - Les messages `room`, `error`, `welcome`, `session`, `pong` ne consomment pas de `seq` et n'en portent pas.
 - Une action rejetée ne consomme pas de `seq`.
@@ -323,6 +323,7 @@ Aucun succès n'est acquitté par un message dédié : la réponse est le snapsh
 | `kick_player` | `player_id` (int) | hôte, room en `LOBBY` | `room_left` à l'exclu, `room` aux restants |
 | `start_game` | `first_player` (player_id opt.) | hôte, room en `LOBBY` | `room` (IN_GAME), événements, `view` |
 | `action` | `action` (string), `args` (objet opt., défaut `{}`) | authentifié, dans une partie | événements, `view` |
+| `forfeit` | — | authentifié, dans une partie non terminée, joueur non éliminé | événements, `view` |
 
 ### 5.3 Catalogue serveur → client
 
@@ -376,7 +377,6 @@ Aucun succès n'est acquitté par un message dédié : la réponse est le snapsh
     "rules": {
       "challenges_to_win": 2,
       "last_chance_disc": false,
-      "lone_skull_elimination": true,
       "double_elimination_first_player": "next_after_challenger"
     }
   }
@@ -399,8 +399,8 @@ Aucun succès n'est acquitté par un message dédié : la réponse est le snapsh
 - **Départ / exclusion :** en `LOBBY` uniquement. Le sortant reçoit `room_left` ; les restants reçoivent `room`. Si l'hôte part ou se déconnecte en `LOBBY`, l'hôte est transféré au joueur suivant dans l'ordre des sièges (en préférant un joueur connecté). Si la room devient vide, elle est détruite.
 - **Démarrage :** `start_game` passe la room en `IN_GAME`, crée la partie avec les règles courantes et l'ordre de table des sièges. Le premier joueur est `first_player` s'il est fourni, sinon tiré au hasard par le serveur.
 - **Fin de partie :** quand le moteur atteint `GAME_END`, le serveur envoie les événements et la `view` `GAME_END`, puis repasse la room en `LOBBY` avec les mêmes joueurs, le même hôte et les mêmes règles, et diffuse `room`. Un nouveau `start_game` permet un rematch (nouvelle partie, `seq` de room continuant à croître).
-- **Limites :** 3 à 6 joueurs pour `start_game`. Tous les joueurs assis doivent être connectés pour démarrer (`PLAYERS_DISCONNECTED` sinon). En `IN_GAME`, `join_room`, `leave_room`, `update_room` et `kick_player` sont refusés (`ROOM_IN_GAME`) ; pour quitter une partie, on se déconnecte (le siège est conservé pour reprise, cf. §6.5).
-- **Disponibilité :** rooms et parties vivent en mémoire ; un redémarrage du serveur les détruit (les comptes persistent, cf. `spec_persistance`).
+- **Limites :** 3 à 6 joueurs pour `start_game`. Tous les joueurs assis doivent être connectés pour démarrer (`PLAYERS_DISCONNECTED` sinon). En `IN_GAME`, `join_room`, `leave_room`, `update_room` et `kick_player` sont refusés (`ROOM_IN_GAME`) ; pour quitter une partie, on se déconnecte (délai de grâce puis forfait automatique) ou on envoie `forfeit` (élimination immédiate) ; le joueur reste membre de la room comme éliminé (cf. §6.5 et [spec_session.md](spec_session.md) §4).
+- **Disponibilité :** rooms et parties vivent en mémoire ; un redémarrage du serveur les détruit (les comptes persistent, cf. `spec_persistance`). Une room dont plus aucun membre n'est connecté est détruite après un TTL configurable (défaut 30 min, [spec_session.md](spec_session.md) §2.1).
 
 ### 6.3 Opérations détaillées
 
@@ -419,7 +419,6 @@ Aucun succès n'est acquitté par un message dédié : la réponse est le snapsh
 {
   "challenges_to_win": 2,
   "last_chance_disc": false,
-  "lone_skull_elimination": true,
   "double_elimination_first_player": "next_after_challenger"
 }
 ```
@@ -428,20 +427,22 @@ Aucun succès n'est acquitté par un message dédié : la réponse est le snapsh
 |---|---|---|---|
 | `challenges_to_win` | entier | `2` | `>= 1` |
 | `last_chance_disc` | booléen | `false` | — |
-| `lone_skull_elimination` | booléen | `true` | — |
 | `double_elimination_first_player` | énum | `"next_after_challenger"` | `"next_after_challenger"` \| `"challenger_designates"` \| `"skull_owner_designates"` |
 
 - `create_room` et `update_room` acceptent un objet **partiel** : seules les clés fournies sont modifiées.
 - Clé inconnue, type incorrect ou valeur hors contrainte → `INVALID_RULES`.
+- **En v1, l'élimination par crâne solitaire est toujours active** : `lone_skull_elimination` n'est pas une clé de `RulesConfig` ; toute tentative de la fournir est rejetée (`INVALID_RULES`). Cela garantit la terminaison des parties sans plafond de manches.
 - La config effective complète est toujours renvoyée dans `room.rules` ; elle est figée dans la partie au moment de `start_game`.
-- Les limites serveur (nombre de manches, temps) ne font pas partie de `RulesConfig` ; elles relèvent de `spec_session`.
+- Les paramètres de session (délai de grâce, TTL, limites) ne font pas partie de `RulesConfig` ; ils relèvent de [spec_session.md](spec_session.md) §7.
 
 ### 6.5 Présence, déconnexion, reconnexion
 
 - Une déconnexion WebSocket ne modifie **jamais** l'état du moteur. Le siège et la partie sont conservés.
 - En `LOBBY` : le joueur reste membre avec `connected: false` ; s'il était hôte, le rôle d'hôte est transféré (§6.2). Il peut être exclu par l'hôte (`kick_player`).
-- En `IN_GAME` : le joueur reste assis avec `connected: false` ; la partie attend ses actions. Aucun forfait automatique en v1 : la politique de timeout/abandon est du ressort de `spec_session`.
-- Reconnexion : le client ouvre une WebSocket, envoie `hello` avec son jeton ; le serveur répond `welcome` (compte), diffuse `room` (présence `true`) et, si une partie est en cours, envoie la `view` courante. Le client reconstruit tout depuis ces snapshots.
+- En `IN_GAME` : le joueur reste assis avec `connected: false`. Un **délai de grâce** (défaut 60 s, configurable) démarre ; pendant ce délai la partie attend ses actions. Avant expiration, une reconnexion annule le timer. À l'expiration, le serveur applique le forfait automatique : le joueur est éliminé immédiatement (action moteur `Forfeit`, cf. [spec_session.md](spec_session.md) §3-4). Un joueur non éliminé peut aussi envoyer explicitement `forfeit` à tout moment.
+- Les timers de grâce sont suspendus si aucun joueur non éliminé n'est connecté (partie gelée) ; une room sans aucun membre connecté est détruite après le TTL configurable (défaut 30 min, [spec_session.md](spec_session.md) §2.1 et §3.3).
+- Reconnexion : le client ouvre une WebSocket, envoie `hello` avec son jeton ; le serveur répond `welcome` (compte), annule le timer de grâce éventuel, diffuse `room` (présence `true`) et, si une partie est en cours, envoie la `view` courante. Le client reconstruit tout depuis ces snapshots.
+- Un joueur forfait reste membre de la room comme éliminé ; s'il est connecté, il continue de recevoir les `view` et `event` et peut suivre la fin de partie.
 - Aucun événement n'est rejoué ; les animations en cours peuvent reprendre à partir de la `view`.
 
 ---
@@ -869,6 +870,18 @@ Si la main est vide, seule `StartChallenge` est proposée.
 - Une action n'est **pas idempotente** : le client ne doit pas la rejouer automatiquement après une coupure ou un timeout. En cas de doute, il attend la `view` (reçue à la reconnexion) avant de renvoyer une action.
 - Le moteur reste la référence pour la résolution des cas limites (double élimination, crâne solitaire) ; le serveur se contente d'exposer son état et ses événements.
 
+### 7.12 Forfait (`forfeit`)
+
+```json
+{ "type": "forfeit", "id": "c-43" }
+```
+
+- Message distinct d'une `action`, sans argument : l'acteur est déduit de la session.
+- Conditions : authentifié, dans une partie non terminée (`NOT_IN_GAME`, `GAME_OVER`), joueur non éliminé (`ALREADY_ELIMINATED`).
+- Effet : le serveur applique l'action transverse `Forfeit` du moteur (`spec_moteur.md` §4.12) ; la transition consomme un `seq`, émet les événements (`PlayerEliminated { reason: "forfeit" }`, puis éventuellement `RoundEnded { result: "aborted" }`, `GameEnded`/`RoundStarted`) et une `view`.
+- Le joueur **reste membre de la room** comme éliminé ; s'il est connecté, il continue de recevoir les vues. Il ne peut plus envoyer d'action de jeu (hors action de résolution s'il est acteur attendu).
+- Le forfait explicite et l'expiration du délai de grâce produisent exactement le même résultat côté moteur et côté clients ([spec_session.md](spec_session.md) §4).
+
 ---
 
 ## 8. Événements
@@ -904,12 +917,12 @@ Si la main est vide, seule `StartChallenge` est proposée.
 | `ChallengeSucceeded` | `{ "challenger": player_id, "target": int }` | public | Pari atteint |
 | `ChallengeFailed` | `{ "challenger": player_id, "skull_owner": player_id }` | public | Crâne retourné |
 | `DiscDiscarded` | `{ "player": player_id }` + `"disc": "flower"\|"skull"\|"last_chance"` **uniquement dans la copie du Challenger** | public / champ `disc` privé | Défausse de pénalité résolue |
-| `PlayerEliminated` | `{ "player": player_id, "reason": "no_discs"\|"lone_skull" }` | public | Élimination effective (une seule par joueur) |
+| `PlayerEliminated` | `{ "player": player_id, "reason": "no_discs"\|"lone_skull"\|"forfeit" }` | public | Élimination effective (une seule par joueur) |
 | `LastChanceOffered` | `{ "player": player_id }` | public | Entrée en `LAST_CHANCE_OFFER` |
 | `LastChanceTaken` | `{ "player": player_id }` | public | `TakeLastChance` accepté |
 | `LastChanceRefused` | `{ "player": player_id }` | public | `RefuseLastChance` accepté |
 | `FirstPlayerDesignated` | `{ "by": player_id, "player": player_id }` | public | `DesignateFirstPlayer` accepté (`by` = Challenger éliminé) |
-| `RoundEnded` | `{ "round_number": int, "result": "challenge_succeeded"\|"challenge_failed", "next_first_player": player_id \| null }` | public | Résolution de `ROUND_END` ; `next_first_player` vaut `null` si la partie se termine |
+| `RoundEnded` | `{ "round_number": int, "result": "challenge_succeeded"\|"challenge_failed"\|"aborted", "next_first_player": player_id \| null }` | public | Résolution de `ROUND_END` ; `result: "aborted"` pour une manche arrêtée par forfait ; `next_first_player` vaut `null` si la partie se termine |
 | `GameEnded` | `{ "winner": player_id, "reason": "challenges_won"\|"last_survivor" }` | public | Entrée en `GAME_END` |
 
 **Garanties :**
@@ -943,8 +956,11 @@ Si la main est vide, seule `StartChallenge` est proposée.
 | `RefuseLastChance` (crâne adverse) | `LastChanceRefused`, `PlayerEliminated`, `RoundEnded`, puis `GameEnded` **ou** `RoundStarted` | `GAME_END` ou `ROUND_PREP` |
 | `RefuseLastChance` (crâne propre) | `LastChanceRefused`, `PlayerEliminated` | `DESIGNATE_FIRST_PLAYER` |
 | `DesignateFirstPlayer` | `FirstPlayerDesignated`, `RoundEnded`, puis `GameEnded` **ou** `RoundStarted` | `GAME_END` ou `ROUND_PREP` |
+| `forfeit` (manche encore jouable) | `PlayerEliminated` (`reason: "forfeit"`), éventuellement `BiddingEnded` | même état (ou `REVEAL_OWN` si les enchères se terminent) |
+| `forfeit` (manche bloquante, ≥ 2 survivants) | `PlayerEliminated` (`reason: "forfeit"`), `RoundEnded` (`result: "aborted"`), `RoundStarted` | `ROUND_PREP` |
+| `forfeit` (dernier survivant) | `PlayerEliminated` (`reason: "forfeit"`), `RoundEnded` (`result: "aborted"`, `next_first_player: null`), `GameEnded` (`reason: "last_survivor"`) | `GAME_END` |
 
-> Les combinaisons exactes d'éliminations simultanées (double élimination, crâne solitaire) suivent `spec_moteur.md` §4.7, §5.4 et §8.3 ; la table ci-dessus donne les enchaînements nominaux.
+> Les combinaisons exactes d'éliminations simultanées (double élimination, crâne solitaire) suivent `spec_moteur.md` §4.7, §5.4 et §8.3 ; les règles détaillées du forfait suivent `spec_moteur.md` §4.12. La table ci-dessus donne les enchaînements nominaux.
 
 ---
 
@@ -979,15 +995,17 @@ Si la main est vide, seule `StartChallenge` est proposée.
 | `UNKNOWN_ACTION` | jeu | Nom d'action inconnu |
 | `NOT_EXPECTED_ACTOR` | jeu | L'acteur de la session n'est pas dans `expected_actors` |
 | `ILLEGAL_ACTION` | jeu | Action non légale dans l'état courant |
-| `GAME_OVER` | jeu | Action reçue alors que la partie est en `GAME_END` |
+| `GAME_OVER` | jeu | Action ou `forfeit` reçu alors que la partie est en `GAME_END` |
+| `ALREADY_ELIMINATED` | jeu | `forfeit` envoyé par un joueur déjà éliminé |
 | `RATE_LIMITED` | serveur | Trop de requêtes ou d'échecs d'authentification |
+| `SERVER_BUSY` | serveur | Limite serveur atteinte (ex. `max_rooms`) ou serveur en cours d'arrêt |
 | `INTERNAL_ERROR` | serveur | Erreur interne inattendue (aucune mutation garantie) |
 
 ### 9.2 Règles d'utilisation
 
 - Le client se base sur `code` (jamais sur `message`) pour choisir son comportement et son texte localisé.
 - Les erreurs de protocole graves (`HELLO_REQUIRED`, `UNSUPPORTED_PROTOCOL`, `MESSAGE_TOO_LARGE`, JSON invalide répété) sont suivies d'une fermeture WebSocket.
-- Une erreur sur une `action` est suivie de l'envoi de la `view` courante (même `seq`), sans mutation.
+- Une erreur sur une `action` ou un `forfeit` est suivie de l'envoi de la `view` courante (même `seq`), sans mutation.
 - Une erreur n'émet aucun événement et ne consomme aucun `seq`.
 
 ---
@@ -1006,11 +1024,12 @@ Si la main est vide, seule `StartChallenge` est proposée.
 
 ## 11. Hors périmètre et points ouverts
 
-- **Timeouts, forfait, joueur absent** : politique serveur (pause, forfait, élimination) et limite de manches/temps quand `lone_skull_elimination` est désactivé (`spec_moteur.md` §8.4) → `spec_session`.
+- **Timeouts, forfait, joueur absent, cycle de room, TTL** : couverts par [spec_session.md](spec_session.md).
+- **Parties sans fin** : sans objet en v1, `lone_skull_elimination` n'est pas configurable (règle du crâne solitaire toujours active, `spec_moteur.md` §8.4).
 - **Persistance** : comptes et jetons requis dès v1 ; stockage des comptes, historique, statistiques, migrations → `spec_persistance`. Rooms et parties sont en mémoire en v1.
 - **Lobby avancé** : matchmaking, liste publique des rooms, amis, invitations → spec ultérieure.
 - **Spectateurs, replays, bots/IA** : non couverts.
 - **Encodage binaire / MessagePack** : évolution possible de transport sans changer le modèle de messages.
-- **Limites serveur** : nombre de connexions par compte, taille/nombre de rooms, quotas → configuration serveur.
-- **Expiration des jetons** : politique d'expiration/révocation à préciser dans `spec_persistance`/`spec_session`.
+- **Limites serveur** : nombre de connexions par compte, taille/nombre de rooms, quotas → configuration serveur ([spec_session.md](spec_session.md) §7).
+- **Expiration des jetons** : politique d'expiration/révocation à préciser dans `spec_persistance`.
 - **Localisation** : les `message` d'erreur sont non contractuels ; la traduction côté client se fait par `code`.

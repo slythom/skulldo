@@ -4,6 +4,7 @@
 > **Périmètre :** la machine à états du jeu uniquement. Pas de réseau, pas de protocole, pas de lobby, pas d'UI. Ces sujets sont couverts par [spec_protocole.md](spec_protocole.md) et les specs dédiées.
 > **Référence règles :** [regles_skull.md](regles_skull.md)
 > **Référence protocole :** [spec_protocole.md](spec_protocole.md)
+> **Référence session :** [spec_session.md](spec_session.md)
 
 ---
 
@@ -50,7 +51,7 @@ Configuration initiale connue :
 |---|---|---|
 | `challenges_to_win` | 2 | Nombre de défis réussis pour gagner |
 | `last_chance_disc` | false | Variante officielle *Dernière chance* |
-| `lone_skull_elimination` | true | Élimination du joueur dont le crâne solitaire est retourné |
+| `lone_skull_elimination` *(retiré de `RulesConfig` en v1)* | true | Élimination du joueur dont le crâne solitaire est retourné ; toujours active en v1, non configurable ([spec_protocole.md](spec_protocole.md) §6.4) |
 | `double_elimination_first_player` | *(trou de règle, cf. §8.3)* | Qui devient premier joueur si Challenger et propriétaire du crâne sont éliminés simultanément |
 
 ### 1.4 Information cachée
@@ -137,7 +138,7 @@ stateDiagram-v2
 - **Actions légales :**
   - `PlaceInitialDisc(player, disc)` — une seule fois par joueur et par manche. Le disque choisi est retiré de la main et devient le fond de la pile.
 - **Particularité :** c'est le seul état **non séquentiel** du jeu. Le moteur mémorise quels joueurs ont posé ; l'état ne se résout que lorsque tous ont posé.
-- **Note moteur :** le moteur n'impose aucun timeout. C'est le serveur qui décidera quoi faire d'un joueur absent (la spec session tranchera : forfait de manche ? élimination ? pause ? ; en v1, [spec_protocole.md](spec_protocole.md) §6.5 conserve le siège sans forfait automatique).
+- **Note moteur :** le moteur n'impose aucun timeout. C'est le serveur qui gère l'absence : délai de grâce de 60 s puis forfait automatique, ou message explicite `forfeit` ([spec_session.md](spec_session.md) §3-4).
 - **Transition :** → `PLACE_OR_CHALLENGE`, joueur courant = premier joueur de la manche.
 
 ### 4.3 `PLACE_OR_CHALLENGE` — pose ou défi
@@ -198,6 +199,7 @@ stateDiagram-v2
 2. **Acteur attendu : le propriétaire du crâne.**
    - Action : `PickDiscToDiscard(index)` — choix aveugle d'une position parmi les disques étalés du Challenger.
    - **Note de conception :** comme le choix est fait sans aucune information, un tirage aléatoire côté moteur serait mathématiquement équivalent. Le choix manuel est conservé pour le « rituel » et l'expérience joueur. **[EXT]** flag `auto_random_discard` possible.
+   - Si le propriétaire du crâne vient d'être éliminé par la règle du crâne solitaire (§5.4), il reste l'acteur attendu de cette dernière action ; en cas d'absence, le serveur applique `PickDiscToDiscard(0)` ([spec_session.md](spec_session.md) §3.2).
 3. Le disque choisi est **retiré définitivement** du jeu. Sa nature est révélée **au Challenger uniquement** (l'événement public dit « le Challenger perd 1 disque », l'événement privé dit lequel).
 4. Le Challenger récupère ses disques restants en main. Sa pile est vide.
 
@@ -259,6 +261,31 @@ Impossible : pour retourner un crâne, il faut des disques en jeu, et le Challen
 
 - État terminal. `winner` renseigné. Le moteur n'accepte plus aucune action.
 
+### 4.12 `Forfeit` — élimination par forfait (action transverse)
+
+Action hors flux normal, disponible dans tout état non terminal (`ROUND_PREP` à `DESIGNATE_FIRST_PLAYER`) pour tout joueur **non éliminé**. Elle est déclenchée par le serveur à la suite du message `forfeit` ou de l'expiration du délai de grâce ([spec_session.md](spec_session.md) §4).
+
+1. **Élimination immédiate :** le joueur est marqué `eliminated` ; sa main et sa pile sont retirées du jeu ; ses disques déjà retournés dans la tentative en cours sont retirés de `revealed`. Événement `PlayerEliminated { player, reason: "forfeit" }`.
+2. **Vérification de survie :** s'il ne reste qu'un joueur non éliminé → `GAME_END`, winner = ce joueur, raison `last_survivor` ; la manche est close sans résultat de défi (`RoundEnded.result = "aborted"`).
+3. **Mise à jour des références :** le joueur est retiré de `expected_actors`, `passed` et des éligibles aux enchères ; s'il était `first_player`, le premier joueur devient le suivant non éliminé dans le sens horaire.
+4. **Manche bloquante :** la manche en cours s'arrête **sans résultat de défi** (`RoundEnded { result: "aborted" }`) si :
+   - le joueur était le **Challenger** (`current_bidder` en `BIDDING`, ou en `REVEAL_OWN`, `REVEAL_OTHERS`, `PENALTY`, `LAST_CHANCE_OFFER`) ;
+   - le joueur était le **chooser** en `PENALTY` (propriétaire du crâne ou Challenger) ;
+   - le joueur détenait la **plus haute enchère** (`current_bidder`) en `BIDDING` ;
+   - après retrait de ses disques, le pari devient **impossible** (`target > total_discs_on_mats`, ou plus aucun adversaire n'a de disque caché en `REVEAL_OTHERS`).
+
+   Dans ce cas : `RoundEnded { result: "aborted", next_first_player }`, puis `GAME_END` s'il ne reste qu'un survivant, sinon `ROUND_PREP` (manche suivante). `next_first_player` est le `first_player` courant s'il n'est pas éliminé, sinon le suivant non éliminé dans le sens horaire.
+5. **Sinon la manche continue :** l'état courant est mis à jour avec les acteurs restants :
+   - `ROUND_PREP` : le joueur est retiré des acteurs attendus ; si plus aucun acteur attendu, → `PLACE_OR_CHALLENGE` ;
+   - `PLACE_OR_CHALLENGE` : s'il était le joueur courant, le joueur courant devient le suivant non éliminé ; sinon inchangé ;
+   - `BIDDING` : s'il n'était pas `current_bidder`, il est retiré des éligibles/`passed` ; si l'acteur attendu était lui, on passe au suivant non éliminé n'ayant pas passé ; si plus aucun autre joueur non éliminé n'est éligible, les enchères se terminent (`current_bidder` devient Challenger → `REVEAL_OWN`) ;
+   - `REVEAL_OWN` / `REVEAL_OTHERS` : le Challenger continue ; si plus aucune cible valide ou si `target` est devenu impossible, la manche s'arrête (cas 4) ;
+   - `PENALTY` : si le joueur n'était ni Challenger ni chooser, la pénalité continue ; s'il était chooser, cas 4 ;
+   - `LAST_CHANCE_OFFER` : si le joueur n'était pas le Challenger, l'offre continue ;
+   - `DESIGNATE_FIRST_PLAYER` : si le joueur n'était pas l'acteur attendu, la désignation continue avec la liste des non-éliminés mise à jour.
+
+> **Acteur attendu déjà éliminé :** un joueur éliminé ne peut pas exécuter `Forfeit` (déjà éliminé). S'il est absent alors qu'il est acteur attendu (`DESIGNATE_FIRST_PLAYER`, ou chooser éliminé en `PENALTY`), le serveur applique l'action par défaut définie dans [spec_session.md](spec_session.md) §3.2.
+
 ---
 
 ## 5. Règles transverses et tables de décision
@@ -287,7 +314,7 @@ Impossible : pour retourner un crâne, il faut des disques en jeu, et le Challen
 - Un joueur dont le **seul disque restant** (main + pile confondues) est un crâne **n'est pas éliminé** tant que ce crâne n'est pas retourné.
 - Si ce crâne est posé puis **retourné par quiconque** (adversaire ou lui-même) → élimination immédiate de ce joueur, même si ce n'est pas lui qui subit la pénalité.
 - **Point de vigilance moteur :** cette élimination s'applique au **propriétaire** du crâne, qui n'est pas le Challenger dans le cas général. Le cas « Challenger et propriétaire éliminés le même tour » est possible (§8.3).
-- **[EXT]** `lone_skull_elimination` permet de désactiver cette règle (déconseillé : risque de partie sans fin — voir §8.4).
+- En v1, cette règle est **toujours active** : `lone_skull_elimination=false` est retiré de `RulesConfig` ([spec_protocole.md](spec_protocole.md) §6.4), ce qui garantit la terminaison des parties sans plafond de manches (cf. §8.4).
 
 ### 5.5 Ce qui est public vs privé
 
@@ -320,6 +347,7 @@ Table de référence pour le filtrage des vues ; mise en œuvre dans [spec_proto
 | `ChooseDiscToDiscard(disc)` | `PENALTY` (crâne propre) | Challenger |
 | `TakeLastChance()` / `RefuseLastChance()` | `LAST_CHANCE_OFFER` | Challenger éliminé |
 | `DesignateFirstPlayer(player)` | `DESIGNATE_FIRST_PLAYER` | Challenger éliminé |
+| `Forfeit()` | tout état non terminal | tout joueur non éliminé (action transverse, cf. §4.12) |
 
 Toute action reçue dans un état où elle est illégale, ou par un acteur non attendu, est **rejetée sans effet** (erreur explicite, pas de mutation).
 
@@ -327,7 +355,7 @@ Toute action reçue dans un état où elle est illégale, ou par un acteur non a
 
 ## 7. Invariants que le moteur doit garantir (base de la future suite de tests)
 
-1. Un joueur éliminé ne peut plus jamais être acteur ni cible d'enchère.
+1. Un joueur éliminé ne peut plus jamais être acteur ni cible d'enchère, sauf comme acteur attendu d'une dernière action de résolution (`DESIGNATE_FIRST_PLAYER`, ou chooser en `PENALTY` s'il vient d'être éliminé par crâne solitaire).
 2. Le total `len(hand) + len(stack)` d'un joueur ne diminue que par une défausse de pénalité — jamais autrement.
 3. Il existe toujours exactement un Challenger à la fin des enchères.
 4. `target` ne dépasse jamais le total des disques sur la table.
@@ -337,6 +365,7 @@ Toute action reçue dans un état où elle est illégale, ou par un acteur non a
 8. En fin de manche, tous les disques non perdus reviennent dans les mains de leurs propriétaires.
 9. La partie se termine toujours : par victoire de défi, ou par éliminations — cf. §8.4 pour le cas pathologique.
 10. Les événements publics ne révèlent jamais la nature d'un disque caché.
+11. Un forfait élimine immédiatement le joueur sans jamais laisser une manche bloquée : soit la manche continue de façon jouable, soit elle est close sans résultat (`RoundEnded.result = "aborted"`).
 
 ---
 
@@ -354,14 +383,14 @@ Lecture officielle : « retiré définitivement du jeu sans être montré à qui
 Scénario : le Challenger retourne le crâne d'un adversaire **dont c'était le dernier disque** (crâne solitaire → adversaire éliminé) **et** perd lui-même son dernier disque à la défausse (→ Challenger éliminé). La règle dit « le joueur chez qui le crâne a été retourné devient premier joueur » — mais il est éliminé ! Non couvert officiellement.
 **Proposition par défaut (flag `double_elimination_first_player`)** : le premier joueur est le prochain joueur non éliminé dans le sens horaire après le Challenger. Alternatives : désignation par le Challenger, ou par le propriétaire avant son départ. Valeurs protocolaires : `next_after_challenger` (défaut), `challenger_designates`, `skull_owner_designates` ([spec_protocole.md](spec_protocole.md) §6.4).
 
-### 8.4 ⚠️ Partie sans fin théorique si `lone_skull_elimination` désactivé
-Deux joueurs à un seul crâne chacun peuvent passer éternellement. Le serveur devra de toute façon prévoir une limite de manches ou d'inactivité — hors scope moteur, à traiter dans la spec session (à écrire).
+### 8.4 ⚠️ Partie sans fin théorique si `lone_skull_elimination` désactivé — **sans objet en v1**
+Deux joueurs à un seul crâne chacun peuvent passer éternellement. En v1, `lone_skull_elimination=false` est retiré de `RulesConfig` ([spec_protocole.md](spec_protocole.md) §6.4) : la règle du crâne solitaire est toujours active, ce qui garantit la terminaison des parties sans plafond de manches. Le cas reste documenté pour une éventuelle réactivation ultérieure ; il faudrait alors un plafond de manches côté serveur.
 
 ### 8.5 Le nombre de disques en main est-il public ? — **tranché : oui**
 Physiquement, les disques en main sont cachés derrière/tenus — leur **nombre** n'est pas explicitement public dans les règles, mais il est en grande partie déductible du nombre de pertes subies (publiques). Décision v1 : le nombre exact est **public** et exposé dans la vue par `players[].hand_count` ([spec_protocole.md](spec_protocole.md) §7.3) ; le contenu de la main reste privé au propriétaire (`self.hand`). Plus simple, quasi équivalent à la déduction naturelle, et cohérent avec un client sans calcul de règle. Pas de flag `[EXT]` en v1.
 
 ### 8.6 Reconnexion / joueur absent
-Hors scope moteur (le moteur ne connaît pas le temps), mais la spec session devra choisir : la partie se fige, ou le joueur absent est passé/éliminé. En v1, [spec_protocole.md](spec_protocole.md) §6.5 conserve le siège et la partie attend, sans forfait automatique. À noter comme contrainte de conception : **tout état attendant un acteur unique doit pouvoir être mis en pause indéfiniment** — ce qui est naturel dans cette machine puisque rien ne progresse sans action.
+Hors scope moteur (le moteur ne connaît pas le temps). En v1, [spec_session.md](spec_session.md) §3-4 définit : délai de grâce de 60 s après déconnexion puis forfait automatique (`Forfeit`), message explicite `forfeit`, timers de grâce suspendus si aucun joueur non éliminé n'est connecté, TTL de room 30 min sans aucun membre connecté. Contrainte de conception : **tout état attendant un acteur unique doit pouvoir être mis en pause indéfiniment** — ce qui est naturel dans cette machine puisque rien ne progresse sans action.
 
 ### 8.7 Ordre de résolution si plusieurs événements de fin coïncident
 Ex. : le Challenger atteint son pari (victoire de défi → il gagne) **au moment même** où il ne resterait qu'un survivant ? En pratique impossible de coïncider sur le même disque, mais l'ordre de vérification de `ROUND_END` (succès d'abord, survivants ensuite) est fixé arbitrairement — cohérent avec l'esprit des règles.
@@ -371,7 +400,7 @@ Ex. : le Challenger atteint son pari (victoire de défi → il gagne) **au momen
 ## 9. Hors périmètre (specs à venir)
 
 - Protocole réseau, vues filtrées, comptes, lobby/rooms → couverts par [spec_protocole.md](spec_protocole.md).
-- Timeouts, joueurs absents, limites de manches → `spec_session` (à écrire).
+- Timeouts, joueurs absents, forfait, cycle de room, TTL → couverts par [spec_session.md](spec_session.md).
 - Persistance, statistiques → `spec_persistance` (à écrire).
 - Client Godot (rendu, 3D, mobile) → `spec_client` (à écrire).
 - IA / bots, spectateurs, replays.
