@@ -32,7 +32,7 @@
 ### 1.3 État en mémoire
 
 - Rooms, parties, timers et présence vivent en mémoire ; un redémarrage du serveur les détruit.
-- Comptes et jetons sont persistés (`spec_persistance`) et survivent au redémarrage.
+- Comptes et jetons sont persistés ([spec_persistance.md](spec_persistance.md)) et survivent au redémarrage.
 - Un seul acteur connecté par compte : une nouvelle connexion avec le même jeton remplace l'ancienne (`4002`, cf. `spec_protocole.md` §4.3).
 
 ---
@@ -253,7 +253,7 @@ Dans l'acteur de la room :
 6. vider les tampons d'écriture et quitter.
 
 - Aucune room n'est persistée : l'arrêt détruit toutes les parties et tous les lobbies en mémoire.
-- Les comptes et jetons persistent (`spec_persistance`) ; les clients pourront se reconnecter avec leur jeton après redémarrage.
+- Les comptes et jetons persistent ([spec_persistance.md](spec_persistance.md)) ; les clients pourront se reconnecter avec leur jeton après redémarrage.
 
 ### 6.2 Redémarrage
 
@@ -276,7 +276,7 @@ Toutes les valeurs sont des défauts configurables côté serveur (fichier de co
 | `max_players_per_room` | `6` | Capacité fixe d'une room (règles du jeu : 3 à 6 joueurs). |
 | `max_connections_per_account` | `1` | Une nouvelle connexion authentifiée remplace l'ancienne (`4002`). |
 | `message_rate_limit` | `20` messages/s, burst `40` | Limite par connexion ; au-delà, `RATE_LIMITED`. |
-| `auth_rate_limit` | `5` échecs/min par couple (IP, pseudo) | Protection contre le bruteforce ; au-delà, `RATE_LIMITED`. |
+| `auth_rate_limit` | `5` échecs/min par couple (IP, identifiant) | Protection contre le bruteforce et l'abus de demandes de réinitialisation ; au-delà, `RATE_LIMITED`. |
 | `heartbeat_interval_ms` | `20000` | Période de `ping` (cf. `spec_protocole.md` §2.3). |
 | `heartbeat_timeout_ms` | `60000` | Inactivité maximale avant fermeture. |
 | `max_message_bytes` | `16384` | Taille maximale d'un message (cf. `spec_protocole.md` §2.1). |
@@ -320,7 +320,7 @@ Toutes les valeurs sont des défauts configurables côté serveur (fichier de co
 - **Reprise de partie après redémarrage** : non prévue en v1 (rooms en mémoire).
 - **Remplacement par un bot / IA** après forfait ou absence : non prévu.
 - **Spectateurs** : non couverts.
-- **Persistance des comptes et jetons** : `spec_persistance` (à écrire).
+- **Persistance des comptes, jetons et réinitialisation** : couverte par [spec_persistance.md](spec_persistance.md) ; historique et statistiques hors v1.
 - **Déploiement, observabilité, métriques, logs, supervision** : `ops` (à écrire).
 - **Matchmaking et lobby avancé** : hors v1.
 - **Client Godot** (gestion de la reconnexion, affichage des timers de grâce) : `spec_client` (à écrire).

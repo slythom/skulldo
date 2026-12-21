@@ -5,6 +5,7 @@
 > **Référence moteur :** [spec_moteur.md](spec_moteur.md)
 > **Référence protocole :** [spec_protocole.md](spec_protocole.md)
 > **Référence session :** [spec_session.md](spec_session.md)
+> **Référence persistance :** [spec_persistance.md](spec_persistance.md)
 
 ---
 
@@ -46,7 +47,7 @@
 | Serveur | **Go** (net/http + websocket) | Même langage que le moteur — un seul binaire, un seul `go.mod`. |
 | Client | **Godot 4.8** (GDScript) | Moteur 2D natif, exports iOS/Android propres, écosystème et assets larges. Le client est une **vue** : aucun état de jeu métier. |
 | Protocole | **WebSocket + JSON** | Simple à debugger. À migrer en binaire/MessagePack plus tard si besoin perf (non requis pour un jeu de plateau). |
-| Persistance | **à décider** (spec_persistance) | Comptes requis dès la v1 ; statistiques et historique à préciser. |
+| Persistance | **SQLite** ([spec_persistance.md](spec_persistance.md)) | Fichier local, driver pur Go, mono-instance ; comptes + jetons en v1, historique/statistiques plus tard. |
 
 ## 3. Découpage du serveur
 
@@ -95,7 +96,7 @@ Ce que la spec moteur exclut explicitement mais que le serveur doit couvrir :
 |---|---|
 | Timeouts / joueur absent | Délai de grâce de 60 s (configurable) après déconnexion puis forfait automatique ; message explicite `forfeit` ; timers suspendus si aucun joueur non éliminé n'est connecté ; TTL de room 30 min sans membre connecté ([spec_session.md](spec_session.md) §2-4). |
 | Partie sans fin (§8.4) | Sans objet en v1 : `lone_skull_elimination=false` est retiré de `RulesConfig` ; la règle du crâne solitaire est toujours active, ce qui garantit la terminaison sans plafond de manches. |
-| Lobby / rooms / comptes | Protocole et messages couverts par [spec_protocole.md](spec_protocole.md) ; cycle de vie des rooms et timers par [spec_session.md](spec_session.md) ; persistance par `spec_persistance`. |
+| Lobby / rooms / comptes | Protocole et messages couverts par [spec_protocole.md](spec_protocole.md) ; cycle de vie des rooms et timers par [spec_session.md](spec_session.md) ; persistance par [spec_persistance.md](spec_persistance.md). |
 | Règles maison | Passées via `RulesConfig` figée au démarrage de partie (§1.3). |
 
 ## 7. Phases de réalisation suggérées
@@ -110,6 +111,6 @@ Ce que la spec moteur exclut explicitement mais que le serveur doit couvrir :
 
 - Protocole détaillé (schéma JSON complet, versioning) → [spec_protocole.md](spec_protocole.md).
 - Lobby, rooms, comptes → [spec_protocole.md](spec_protocole.md).
-- Persistance, statistiques → `spec_persistance` (à écrire).
+- Persistance (SQLite, comptes, jetons, réinitialisation) → [spec_persistance.md](spec_persistance.md) ; historique et statistiques hors v1.
 - Bots/IA, spectateurs, replays.
 - Règles maison (flags `RulesConfig` définis au fur et à mesure).

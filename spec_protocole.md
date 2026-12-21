@@ -2,8 +2,8 @@
 
 > **Statut :** draft v1 — décisions figées, aucune implémentation n'existe encore.
 > **Périmètre :** tout le réseau : transport WebSocket, cycle de connexion, comptes, lobby/rooms, partie (actions, événements, vues).
-> **Références :** [regles_skull.md](regles_skull.md) · [spec_moteur.md](spec_moteur.md) · [spec_archi.md](spec_archi.md) · [spec_session.md](spec_session.md)
-> **Dépendance :** les comptes étant requis dès la v1, la persistance (spec_persistance) devient un prérequis de mise en œuvre.
+> **Références :** [regles_skull.md](regles_skull.md) · [spec_moteur.md](spec_moteur.md) · [spec_archi.md](spec_archi.md) · [spec_session.md](spec_session.md) · [spec_persistance.md](spec_persistance.md)
+> **Dépendance :** les comptes étant requis dès la v1, la persistance ([spec_persistance.md](spec_persistance.md)) est un prérequis de mise en œuvre.
 
 **Décisions structurantes actées :**
 
@@ -44,7 +44,7 @@
 
 ### 1.5 Périmètre réseau complet
 
-Cette spec couvre tous les messages réseau : handshake, comptes, lobby/rooms, partie. Les politiques de temps (timeouts, forfait, joueur absent, TTL) et la persistance relèvent respectivement de [spec_session.md](spec_session.md) et `spec_persistance` ; le protocole prévoit leurs points d'accroche.
+Cette spec couvre tous les messages réseau : handshake, comptes, lobby/rooms, partie. Les politiques de temps (timeouts, forfait, joueur absent, TTL) et la persistance relèvent respectivement de [spec_session.md](spec_session.md) et [spec_persistance.md](spec_persistance.md) ; le protocole prévoit leurs points d'accroche.
 
 ---
 
@@ -222,27 +222,39 @@ Tout message autre que `hello` avant le handshake → `error` (`HELLO_REQUIRED`)
 ```
 
 ```json
-{ "type": "welcome", "protocol": 1, "account": { "username": "alice" } }
+{ "type": "welcome", "protocol": 1, "account": { "username": "alice", "email": "alice@example.com" } }
 ```
 
 - `token` est optionnel.
 - Si `token` est valide, `welcome.account` contient le compte authentifié.
-- Si `token` est absent, expiré ou invalide, `welcome.account` vaut `null` : la connexion est **non authentifiée** mais reste ouverte pour permettre `register`/`login`. Aucune erreur n'est émise pour un jeton invalide.
+- Si `token` est absent, expiré ou invalide, `welcome.account` vaut `null` : la connexion est **non authentifiée** mais reste ouverte pour permettre `register`/`login`/`request_password_reset`/`reset_password`. Aucune erreur n'est émise pour un jeton invalide.
 
 ### 4.2 Comptes
 
-| Message | Champs | Effet |
-|---|---|---|
-| `register` | `username`, `password` | Crée le compte, authentifie la connexion, renvoie `session` avec jeton |
-| `login` | `username`, `password` | Authentifie la connexion, renvoie `session` avec jeton |
-| `logout` | — | Révoque le jeton courant ; refuse si le compte est dans une room (`IN_ROOM`) |
+L'objet `account` renvoyé dans `welcome` et `session` est :
 
 ```json
-{ "type": "register", "id": "c-1", "username": "alice", "password": "correct-horse-battery" }
+{ "username": "alice", "email": "alice@example.com" }
+```
+
+| Message | Champs | Effet |
+|---|---|---|
+| `register` | `username`, `email`, `password` | Crée le compte, authentifie la connexion, renvoie `session` avec jeton |
+| `login` | `identifier`, `password` | Authentifie la connexion par pseudo **ou** email, renvoie `session` avec jeton |
+| `logout` | — | Révoque le jeton courant ; refuse si le compte est dans une room (`IN_ROOM`) |
+| `request_password_reset` | `email` | Demande l'envoi d'un email de réinitialisation ; réponse générique `password_reset_requested` |
+| `reset_password` | `token`, `new_password` | Change le mot de passe et révoque toutes les sessions du compte ; réponse `password_reset` |
+
+```json
+{ "type": "register", "id": "c-1", "username": "alice", "email": "alice@example.com", "password": "correct-horse-battery" }
 ```
 
 ```json
-{ "type": "session", "account": { "username": "alice" }, "token": "opaque-token" }
+{ "type": "login", "id": "c-2", "identifier": "alice@example.com", "password": "correct-horse-battery" }
+```
+
+```json
+{ "type": "session", "account": { "username": "alice", "email": "alice@example.com" }, "token": "opaque-token" }
 ```
 
 Après `logout`, le serveur répond :
@@ -251,17 +263,39 @@ Après `logout`, le serveur répond :
 { "type": "session", "account": null }
 ```
 
+Réinitialisation de mot de passe :
+
+```json
+{ "type": "request_password_reset", "id": "c-3", "email": "alice@example.com" }
+```
+
+```json
+{ "type": "password_reset_requested" }
+```
+
+```json
+{ "type": "reset_password", "id": "c-4", "token": "jeton-recopié", "new_password": "nouveau-mot-de-passe" }
+```
+
+```json
+{ "type": "password_reset" }
+```
+
 Règles de validation :
 
 | Champ | Règle | Erreur |
 |---|---|---|
 | `username` | 3 à 24 caractères, `[A-Za-z0-9_-]`, unicité insensible à la casse | `INVALID_USERNAME`, `USERNAME_TAKEN` |
-| `password` | 8 à 128 caractères | `INVALID_PASSWORD` |
-| `login` | couple inconnu ou mot de passe faux → même erreur (pas d'énumération de comptes) | `INVALID_CREDENTIALS` |
+| `email` | format email valide, ≤ 254 caractères, normalisé en minuscules, unicité insensible à la casse | `INVALID_EMAIL`, `EMAIL_TAKEN` |
+| `password` / `new_password` | 8 à 128 caractères | `INVALID_PASSWORD` |
+| `login` | `identifier` = pseudo ou email (insensible à la casse) ; couple inconnu ou mot de passe faux → même erreur (pas d'énumération de comptes) | `INVALID_CREDENTIALS` |
+| `reset_password` | `token` valide, non utilisé, non expiré | `INVALID_RESET_TOKEN` |
 
 - `register` et `login` sont refusés si la connexion est déjà authentifiée (`ALREADY_AUTHENTICATED`).
-- Le jeton est une chaîne opaque aléatoire d'au moins 256 bits, générée par le serveur, stockée de façon sécurisée côté serveur (hachée) et jamais loguée. Sa durée de vie et sa révocation relèvent de l'implémentation ; en v1 il reste valide jusqu'à `logout` ou révocation serveur.
+- L'email est requis à l'inscription mais **non vérifié en v1** : il sert à la connexion et à la réinitialisation de mot de passe ([spec_persistance.md](spec_persistance.md) §6.1).
+- Le jeton de session est une chaîne opaque aléatoire d'au moins 256 bits, générée par le serveur, stockée hachée côté serveur et jamais loguée. Sa validité est de **30 jours glissants** : chaque `hello` réussi repousse l'expiration ; il est révoqué par `logout`, par une réinitialisation de mot de passe ou par révocation serveur ([spec_persistance.md](spec_persistance.md) §5).
 - Le client stocke le jeton de façon persistante (stockage sécurisé de la plateforme) et le renvoie dans `hello.token`.
+- La réinitialisation utilise un jeton à usage unique valable 1 h, envoyé par email. `request_password_reset` répond **toujours** `password_reset_requested` (réponse générique, pas d'énumération de comptes). `reset_password` révoque toutes les sessions du compte et ne connecte pas automatiquement : le joueur doit se reconnecter avec son nouveau mot de passe ([spec_persistance.md](spec_persistance.md) §6).
 
 ### 4.3 Connexions multiples
 
@@ -304,16 +338,18 @@ Tout message est un objet JSON avec un champ `type`. Tous les messages client pe
 - recopié tel quel dans le `pong` correspondant (pour `ping`/`pong`),
 - recopié dans le message `error` si la requête échoue.
 
-Aucun succès n'est acquitté par un message dédié : la réponse est le snapshot résultant (`session`, `room`, `room_left`, `view`).
+Aucun succès n'est acquitté par un message générique : la réponse est le snapshot résultant (`session`, `room`, `room_left`, `view`) ou l'accusé dédié (`password_reset_requested`, `password_reset`).
 
 ### 5.2 Catalogue client → serveur
 
 | `type` | Champs | État requis | Réponse en cas de succès |
 |---|---|---|---|
 | `hello` | `protocol` (int), `token` (string opt.) | connexion ouverte | `welcome` |
-| `register` | `username`, `password` | non authentifié | `session` |
-| `login` | `username`, `password` | non authentifié | `session` |
+| `register` | `username`, `email`, `password` | non authentifié | `session` |
+| `login` | `identifier` (pseudo ou email), `password` | non authentifié | `session` |
 | `logout` | — | authentifié, hors room | `session` (`account: null`) |
+| `request_password_reset` | `email` | non authentifié | `password_reset_requested` |
+| `reset_password` | `token`, `new_password` | non authentifié | `password_reset` |
 | `ping` | `id` opt. | après `hello` | `pong` |
 | `pong` | `id` opt. | après `hello` | aucune |
 | `create_room` | `rules` (objet partiel opt.) | authentifié, hors room | `room` |
@@ -329,8 +365,10 @@ Aucun succès n'est acquitté par un message dédié : la réponse est le snapsh
 
 | `type` | Champs | Quand |
 |---|---|---|
-| `welcome` | `protocol` (int), `account` (objet ou `null`) | Réponse à `hello` |
-| `session` | `account` (objet ou `null`), `token` (string, absent si non authentifié) | Réponse à `register`/`login`/`logout` |
+| `welcome` | `protocol` (int), `account` (`{username, email}` ou `null`) | Réponse à `hello` |
+| `session` | `account` (`{username, email}` ou `null`), `token` (string, absent si non authentifié) | Réponse à `register`/`login`/`logout` |
+| `password_reset_requested` | — | Réponse générique à `request_password_reset` |
+| `password_reset` | — | Confirmation de `reset_password` |
 | `room` | `room` (objet) | Création, join, leave/kick, update, présence, démarrage, fin de partie |
 | `room_left` | `reason` (`"left"` ou `"kicked"`) | Sortie volontaire ou exclusion |
 | `view` | `seq` (int), `view` (objet) | Après chaque action acceptée, à la connexion/reconnexion dans une partie |
@@ -400,7 +438,7 @@ Aucun succès n'est acquitté par un message dédié : la réponse est le snapsh
 - **Démarrage :** `start_game` passe la room en `IN_GAME`, crée la partie avec les règles courantes et l'ordre de table des sièges. Le premier joueur est `first_player` s'il est fourni, sinon tiré au hasard par le serveur.
 - **Fin de partie :** quand le moteur atteint `GAME_END`, le serveur envoie les événements et la `view` `GAME_END`, puis repasse la room en `LOBBY` avec les mêmes joueurs, le même hôte et les mêmes règles, et diffuse `room`. Un nouveau `start_game` permet un rematch (nouvelle partie, `seq` de room continuant à croître).
 - **Limites :** 3 à 6 joueurs pour `start_game`. Tous les joueurs assis doivent être connectés pour démarrer (`PLAYERS_DISCONNECTED` sinon). En `IN_GAME`, `join_room`, `leave_room`, `update_room` et `kick_player` sont refusés (`ROOM_IN_GAME`) ; pour quitter une partie, on se déconnecte (délai de grâce puis forfait automatique) ou on envoie `forfeit` (élimination immédiate) ; le joueur reste membre de la room comme éliminé (cf. §6.5 et [spec_session.md](spec_session.md) §4).
-- **Disponibilité :** rooms et parties vivent en mémoire ; un redémarrage du serveur les détruit (les comptes persistent, cf. `spec_persistance`). Une room dont plus aucun membre n'est connecté est détruite après un TTL configurable (défaut 30 min, [spec_session.md](spec_session.md) §2.1).
+- **Disponibilité :** rooms et parties vivent en mémoire ; un redémarrage du serveur les détruit (les comptes persistent, cf. [spec_persistance.md](spec_persistance.md)). Une room dont plus aucun membre n'est connecté est détruite après un TTL configurable (défaut 30 min, [spec_session.md](spec_session.md) §2.1).
 
 ### 6.3 Opérations détaillées
 
@@ -977,9 +1015,12 @@ Si la main est vide, seule `StartChallenge` est proposée.
 | `NOT_AUTHENTICATED` | compte | Message nécessitant un compte authentifié |
 | `ALREADY_AUTHENTICATED` | compte | `register`/`login` sur une connexion déjà authentifiée |
 | `INVALID_USERNAME` | compte | Pseudo non conforme |
-| `INVALID_PASSWORD` | compte | Mot de passe non conforme à l'inscription |
+| `INVALID_PASSWORD` | compte | Mot de passe non conforme (inscription ou réinitialisation) |
 | `USERNAME_TAKEN` | compte | Pseudo déjà utilisé |
-| `INVALID_CREDENTIALS` | compte | Échec de `login` (compte inconnu ou mot de passe faux) |
+| `INVALID_EMAIL` | compte | Email absent ou format invalide |
+| `EMAIL_TAKEN` | compte | Email déjà utilisé |
+| `INVALID_CREDENTIALS` | compte | Échec de `login` (identifiant inconnu ou mot de passe faux) |
+| `INVALID_RESET_TOKEN` | compte | Jeton de réinitialisation inconnu, utilisé, révoqué ou expiré |
 | `IN_ROOM` | compte | `logout` refusé car le compte est dans une room |
 | `ALREADY_IN_ROOM` | lobby | `create_room`/`join_room` alors que le compte est déjà dans une room |
 | `ROOM_NOT_FOUND` | lobby | Code de room inconnu |
@@ -1013,10 +1054,10 @@ Si la main est vide, seule `StartChallenge` est proposée.
 ## 10. Sécurité
 
 - **TLS obligatoire** en production ; `ws://` réservé au développement local.
-- **Mots de passe** : jamais stockés en clair, jamais logués ; hachage à coût mémoire (argon2id ou équivalent) — détail d'implémentation.
-- **Jetons** : opaques, aléatoires (≥ 256 bits), jamais dans l'URL, jamais logués ; stockés hachés côté serveur ; révocables via `logout` ; une nouvelle connexion avec le même jeton remplace l'ancienne (`4002`).
+- **Mots de passe** : jamais stockés en clair, jamais logués ; hachage Argon2id au format PHC ([spec_persistance.md](spec_persistance.md) §4).
+- **Jetons** : opaques, aléatoires (≥ 256 bits), jamais dans l'URL, jamais logués ; stockés hachés côté serveur ; validité 30 jours glissants, révocables via `logout` ou réinitialisation ; une nouvelle connexion avec le même jeton remplace l'ancienne (`4002`).
 - **Validation stricte** : toutes les entrées (JSON, champs, arguments d'action, règles, codes de room) sont validées côté serveur ; aucune confiance dans un identifiant de joueur fourni par le client.
-- **Rate limiting** : limiter les tentatives `register`/`login` et la fréquence des messages par connexion (`RATE_LIMITED`) ; valeurs configurables.
+- **Rate limiting** : limiter les tentatives `register`/`login`, les demandes `request_password_reset` et la fréquence des messages par connexion (`RATE_LIMITED`) ; valeurs configurables.
 - **Origine** : le serveur peut restreindre les `Origin` autorisées pour les clients navigateur ; les clients natifs Godot ne sont pas concernés.
 - **Logs** : ne jamais journaliser les mots de passe, jetons, ni le contenu des mains privées au-delà de ce que le moteur reçoit déjà ; les événements privés (`DiscDiscarded.disc`) ne sont envoyés qu'au Challenger.
 
@@ -1026,10 +1067,10 @@ Si la main est vide, seule `StartChallenge` est proposée.
 
 - **Timeouts, forfait, joueur absent, cycle de room, TTL** : couverts par [spec_session.md](spec_session.md).
 - **Parties sans fin** : sans objet en v1, `lone_skull_elimination` n'est pas configurable (règle du crâne solitaire toujours active, `spec_moteur.md` §8.4).
-- **Persistance** : comptes et jetons requis dès v1 ; stockage des comptes, historique, statistiques, migrations → `spec_persistance`. Rooms et parties sont en mémoire en v1.
+- **Persistance** : comptes, jetons, réinitialisation de mot de passe, SQLite, SMTP → couverts par [spec_persistance.md](spec_persistance.md). Rooms et parties sont en mémoire en v1 ; historique et statistiques hors v1.
+- **Vérification d'email** : non implémentée en v1 ; l'email est requis mais non vérifié (connexion et réinitialisation).
 - **Lobby avancé** : matchmaking, liste publique des rooms, amis, invitations → spec ultérieure.
 - **Spectateurs, replays, bots/IA** : non couverts.
 - **Encodage binaire / MessagePack** : évolution possible de transport sans changer le modèle de messages.
 - **Limites serveur** : nombre de connexions par compte, taille/nombre de rooms, quotas → configuration serveur ([spec_session.md](spec_session.md) §7).
-- **Expiration des jetons** : politique d'expiration/révocation à préciser dans `spec_persistance`.
 - **Localisation** : les `message` d'erreur sont non contractuels ; la traduction côté client se fait par `code`.
