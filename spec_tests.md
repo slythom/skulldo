@@ -228,7 +228,7 @@ type Clock interface {
 - **Réinitialisation** :
   - `request_password_reset` : réponse générique identique pour email connu/inconnu (pas d'énumération) ; email envoyé au faux SMTP uniquement si le compte existe ; nouveau jeton révoque les précédents ;
   - jeton valable 1 h (horloge injectée), usage unique, `INVALID_RESET_TOKEN` sinon ;
-  - `reset_password` : mot de passe mis à jour, toutes les sessions révoquées, connexions WebSocket actives du compte fermées avec `4003` (la connexion de reset reste ouverte), aucun login automatique ;
+  - `reset_password` : mot de passe mis à jour, toutes les sessions révoquées, autres connexions WebSocket actives du compte fermées avec `4003` (la connexion de reset reste ouverte), aucun login automatique ;
   - échec SMTP : réponse générique, erreur loguée, pas de crash.
 - **Concurrence** : deux inscriptions simultanées sur le même pseudo/email → un seul succès ; deux utilisations simultanées du même jeton de reset → une seule réussit (transaction).
 - **Persistance au redémarrage** : rouvrir le fichier SQLite et vérifier que comptes et jetons valides sont toujours utilisables.

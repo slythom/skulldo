@@ -298,7 +298,7 @@ Règles de validation :
 - L'email est requis à l'inscription mais **non vérifié en v1** : il sert à la connexion et à la réinitialisation de mot de passe ([spec_persistance.md](spec_persistance.md) §6.1).
 - Le jeton de session est une chaîne opaque aléatoire d'au moins 256 bits, générée par le serveur, stockée hachée côté serveur et jamais loguée. Sa validité est de **30 jours glissants** : chaque `hello` réussi repousse l'expiration ; il est révoqué par `logout`, par une réinitialisation de mot de passe ou par révocation serveur ([spec_persistance.md](spec_persistance.md) §5).
 - Le client stocke le jeton de façon persistante (stockage sécurisé de la plateforme) et le renvoie dans `hello.token`.
-- La réinitialisation utilise un jeton à usage unique valable 1 h, envoyé par email. `request_password_reset` répond **toujours** `password_reset_requested` (réponse générique, pas d'énumération de comptes). `reset_password` révoque toutes les sessions du compte, **ferme immédiatement les autres connexions WebSocket actives du compte avec le code `4003`** (`SESSION_REVOKED`) et ne connecte pas automatiquement : le joueur doit se reconnecter avec son nouveau mot de passe ([spec_persistance.md](spec_persistance.md) §6, [spec_session.md](spec_session.md) §5.6).
+- La réinitialisation utilise un jeton à usage unique valable 1 h, envoyé par email. `request_password_reset` répond **toujours** `password_reset_requested` (réponse générique, pas d'énumération de comptes). `reset_password` révoque toutes les sessions du compte et ne connecte pas automatiquement : le joueur doit se reconnecter avec son nouveau mot de passe ([spec_persistance.md](spec_persistance.md) §6, [spec_session.md](spec_session.md) §5.6).
 
 ### 4.3 Connexions multiples
 
