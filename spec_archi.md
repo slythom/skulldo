@@ -105,11 +105,12 @@ Ce que la spec moteur exclut explicitement mais que le serveur doit couvrir :
 
 ## 7. Phases de réalisation suggérées
 
-1. **Moteur Go** : implémenter `spec_moteur.md`, tests sur les invariants §7. Aucun réseau.
-2. **Protocole + session** : WebSocket, une room = une partie, actions → événements → vues.
-3. **Client Godot minimal** : plateau, poser/révéler, débogage via deux clients.
-4. **Juice** : animations, particules, sons.
-5. Lobby, persistance, mobile packaging (Capacitor non requis — Godot exporte en natif).
+1. **Moteur Go** : implémenter `spec_moteur.md`, tests des invariants §7 et propriétés `rapid` ([spec_tests.md](spec_tests.md)). Aucun réseau.
+2. **Persistance SQLite** : schéma, migrations, comptes, jetons, réinitialisation email ([spec_persistance.md](spec_persistance.md)).
+3. **Protocole + session** : WebSocket, rooms, actions → événements → vues, grâce/forfait, arrêt propre ([spec_protocole.md](spec_protocole.md), [spec_session.md](spec_session.md)).
+4. **Client Godot minimal** : plateau, poser/révéler, débogage via deux clients (`spec_client` à écrire).
+5. **Juice** : animations, particules, sons.
+6. **Packaging mobile et exploitation** : exports Godot, configuration serveur, sauvegardes, supervision (`ops` à écrire).
 
 ## 8. Hors périmètre de cette spec (rappel)
 
