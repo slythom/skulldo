@@ -242,10 +242,12 @@ Dans l'acteur de la room :
 
 ### 5.6 Révocation de sessions (réinitialisation de mot de passe)
 
-- Lors d'un `reset_password` réussi, le serveur ferme immédiatement toutes les connexions WebSocket actives du compte avec le code `4003` (`SESSION_REVOKED`) ([spec_persistance.md](spec_persistance.md) §6.4).
-- La connexion qui a envoyé `reset_password` (authentifiée ou non) n'est pas fermée ; si elle était authentifiée, son authentification est réinitialisée (`session { account: null }` après `password_reset`).
-- Si le compte était dans une room ou une partie, la fermeture déclenche le flux normal de déconnexion : présence `false`, timer de grâce éventuel, etc. (§3). L'appartenance à la room est conservée ; le joueur pourra se reconnecter après `login` avec un nouveau jeton.
-- Aucun événement de jeu n'est émis par cette révocation : seule la fermeture WebSocket `4003` est observée par le client.
+- Lors d'un `reset_password` réussi, le serveur ferme immédiatement toutes les **autres** connexions WebSocket actives du compte avec le code `4003` (`SESSION_REVOKED`) ([spec_persistance.md](spec_persistance.md) §6.4).
+- La connexion qui a envoyé `reset_password` (authentifiée ou non) n'est pas fermée. Si elle était authentifiée :
+  - son authentification est réinitialisée (`session { account: null }` après `password_reset`) ;
+  - si elle était membre d'une room ou d'une partie, elle en est détachée et traitée comme une déconnexion normale (présence `false`, timer de grâce éventuel) ; l'appartenance du compte à la room est conservée.
+- Si le compte était dans une room ou une partie, la fermeture des autres connexions déclenche le flux normal de déconnexion : présence `false`, timer de grâce éventuel, etc. (§3). L'appartenance à la room est conservée ; le joueur pourra se reconnecter après `login` avec un nouveau jeton.
+- Aucun événement de jeu n'est émis par cette révocation : seule la fermeture WebSocket `4003` est observée par le client (et la mise à jour de présence `room` pour la room concernée).
 
 ---
 
@@ -313,7 +315,7 @@ Toutes les valeurs sont des défauts configurables côté serveur (fichier de co
 | Reconnexion pendant le délai de grâce | Timer annulé ; `room` + `view` renvoyés ; jeu normal. |
 | Reconnexion après expiration | Forfait déjà appliqué ; le joueur revient en éliminé et reçoit `room` + `view`. |
 | `forfeit` explicite en partie | Même traitement que l'expiration du délai ; le joueur reste membre éliminé. |
-| `reset_password` pendant une partie | Toutes les sessions du compte sont révoquées ; les WebSockets actives du compte sont fermées `4003` (la connexion de reset reste ouverte ; si elle était authentifiée, son authentification est réinitialisée) ; la fermeture déclenche le flux de déconnexion/grâce ; l'appartenance à la room est conservée. |
+| `reset_password` pendant une partie | Toutes les sessions du compte sont révoquées ; les **autres** WebSockets actives du compte sont fermées `4003` (la connexion de reset reste ouverte ; si elle était authentifiée, son authentification est réinitialisée et elle est détachée de sa room et traitée comme une déconnexion) ; la fermeture déclenche le flux de déconnexion/grâce ; l'appartenance à la room est conservée. |
 | `forfeit` par un joueur déjà éliminé | `ALREADY_ELIMINATED`. |
 | `forfeit` en `LOBBY` | `NOT_IN_GAME` (utiliser `leave_room`). |
 | Forfait alors qu'il ne reste qu'un autre joueur | `GAME_END` immédiat, l'autre joueur vainqueur (`last_survivor`). |

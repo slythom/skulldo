@@ -49,10 +49,10 @@ Configuration initiale connue :
 
 | Clé | Défaut officiel | Rôle |
 |---|---|---|
-| `challenges_to_win` *(retiré de `RulesConfig` en v1)* | 2 | Toujours 2 en v1 (1 défi = `mat_flipped`, 2 défis = victoire) ; la règle maison `> 2` est retirée |
 | `last_chance_disc` | false | Variante officielle *Dernière chance* |
-| `lone_skull_elimination` *(retiré de `RulesConfig` en v1)* | true | Élimination du joueur dont le crâne solitaire est retourné ; toujours active en v1, non configurable ([spec_protocole.md](spec_protocole.md) §6.4) |
 | `double_elimination_first_player` | `"next_after_challenger"` (défaut, seule valeur v1, cf. §8.3) | Qui devient premier joueur si Challenger et propriétaire du crâne sont éliminés simultanément |
+
+**Règles fixes en v1 (non configurables, retirées de `RulesConfig`) :** `challenges_to_win = 2` (1 défi gagné = `mat_flipped`, 2 défis gagnés = victoire ; la règle maison `> 2` est retirée) ; `lone_skull_elimination = true` (élimination par crâne solitaire toujours active, cf. §5.4 et [spec_protocole.md](spec_protocole.md) §6.4).
 
 ### 1.4 Information cachée
 
@@ -265,7 +265,7 @@ Impossible : pour retourner un crâne, il faut des disques en jeu, et le Challen
 
 Action hors flux normal, disponible dans tout état non terminal (`ROUND_PREP` à `DESIGNATE_FIRST_PLAYER`) pour tout joueur **non éliminé**. Elle est déclenchée par le serveur à la suite du message `forfeit` ou de l'expiration du délai de grâce ([spec_session.md](spec_session.md) §4).
 
-1. **Élimination immédiate :** le joueur est marqué `eliminated` ; sa main et sa pile sont retirées du jeu ; ses disques déjà retournés dans la tentative en cours sont retirés de `revealed`. Événement `PlayerEliminated { player, reason: "forfeit" }`.
+1. **Élimination immédiate :** le joueur est marqué `eliminated` ; sa main, sa pile et, le cas échéant, le **tas rassemblé en `PENALTY`** sont retirés du jeu ; ses disques déjà retournés dans la tentative en cours sont retirés de `revealed`. Événement `PlayerEliminated { player, reason: "forfeit" }`.
 2. **Vérification de survie :** s'il ne reste qu'un joueur non éliminé → `GAME_END`, winner = ce joueur, raison `last_survivor` ; la manche est close sans résultat de défi (`RoundEnded.result = "aborted"`).
 3. **Mise à jour des références :** le joueur est retiré de `expected_actors`, `passed` et des éligibles aux enchères ; s'il était `first_player`, le premier joueur devient le suivant non éliminé dans le sens horaire.
 4. **Manche bloquante :** la manche en cours s'arrête **sans résultat de défi** (`RoundEnded { result: "aborted" }`) si :
@@ -405,7 +405,7 @@ Ex. : le Challenger atteint son pari (victoire de défi → il gagne) **au momen
 - Protocole réseau, vues filtrées, comptes, lobby/rooms → [spec_protocole.md](spec_protocole.md).
 - Timeouts, joueurs absents, forfait, cycle de room, TTL → [spec_session.md](spec_session.md).
 - Persistance (comptes, jetons, réinitialisation) → [spec_persistance.md](spec_persistance.md).
-- Client Godot (rendu, 3D, mobile) → [spec_client_godot.md](spec_client_godot.md).
+- Client Godot (rendu 2D, mobile) → [spec_client_godot.md](spec_client_godot.md).
 
 **Hors v1 / à venir :**
 

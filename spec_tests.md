@@ -213,7 +213,7 @@ type Clock interface {
   - acteur attendu déjà éliminé → action par défaut (`DesignateFirstPlayer` suivant / `PickDiscToDiscard(0)`) ;
   - `forfeit` explicite, `ALREADY_ELIMINATED`, `NOT_IN_GAME`, `GAME_OVER` ;
   - joueur forfait reste membre éliminé et continue de recevoir les vues.
-- **Révocation** : `reset_password` ferme les WebSockets actives du compte (`4003`), sans fermer la connexion de reset ; en partie, cela déclenche le flux de déconnexion/grâce.
+- **Révocation** : `reset_password` ferme les autres WebSockets actives du compte (`4003`), sans fermer la connexion de reset ; si cette connexion était authentifiée en room, elle est détachée et traitée comme une déconnexion (grâce) ; en partie, cela déclenche le flux de déconnexion/grâce.
 - **Concurrence** : actions simultanées de plusieurs clients sérialisées par l'acteur de room ; `seq` strictement croissant ; une seule vue/événement par transition ; aucun accès concurrent au moteur ; tests exécutés avec `-race`.
 - **Arrêt propre** : fermeture `1001`, drain borné, annulation des timers, destruction des rooms.
 - **Limites** : `max_rooms` → `SERVER_BUSY`, rate limiting → `RATE_LIMITED`, taille max, heartbeat.
@@ -252,6 +252,8 @@ Scénarios minimaux :
 9. Expiration du TTL de room (horloge manuelle) → room détruite, compte libre.
 10. Arrêt propre du serveur → fermeture `1001`, redémarrage → `welcome` sans room.
 11. Partie scriptée à 4 joueurs : vérifier qu'aucun client ne reçoit de main/pile d'un autre ni la nature d'un disque défaussé (hors Challenger).
+12. Reset depuis une connexion authentifiée en room : `reset_password` laisse la connexion ouverte, renvoie `password_reset` puis `session { account: null }`, détache la connexion de la room et déclenche la grâce ; les autres connexions du compte sont fermées `4003`.
+13. TTL avec spectateur éliminé connecté : tous les joueurs non éliminés se déconnectent, un éliminé reste connecté ; le TTL expire → le spectateur reçoit `room_left` (`room_closed`) et la room est détruite.
 
 - Les tests E2E attendent les messages sur des canaux avec timeout de test généreux ; ils n'utilisent jamais `time.Sleep` et pilotent les timers via l'horloge injectée.
 - Un scénario JSON peut être partagé entre tests moteur et E2E (`internal/testutil/scenario.go`).

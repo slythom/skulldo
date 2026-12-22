@@ -277,11 +277,11 @@ Traitement serveur, dans une transaction :
 6. révoquer tous les autres jetons de réinitialisation actifs du compte (`revoked_at = now`) ;
 7. révoquer **toutes** les sessions du compte (`UPDATE sessions SET revoked_at = now WHERE account_id = ... AND revoked_at IS NULL`) ;
 8. répondre `password_reset` (succès) ; **pas de connexion automatique** : le joueur doit appeler `login` avec son nouveau mot de passe ;
-9. fermer immédiatement les connexions WebSocket actives du compte avec le code `4003` (`SESSION_REVOKED`), **à l'exception de la connexion qui a envoyé `reset_password`** ; celle-ci reste ouverte ; si elle était authentifiée, son authentification est réinitialisée (le serveur lui envoie `session { account: null }` après `password_reset`) ([spec_session.md](spec_session.md) §5.6).
+9. fermer immédiatement toutes les **autres** connexions WebSocket actives du compte avec le code `4003` (`SESSION_REVOKED`) ; la connexion qui a envoyé `reset_password` reste ouverte ; si elle était authentifiée, son authentification est réinitialisée (le serveur lui envoie `session { account: null }` après `password_reset`) et, si elle était membre d'une room/partie, elle en est détachée et traitée comme une déconnexion normale ([spec_session.md](spec_session.md) §5.6).
 
 - Le jeton de réinitialisation est à **usage unique** et expire au bout de 1 h.
 - Une nouvelle demande de réinitialisation invalide les jetons précédents.
-- Après succès, tous les appareils connectés avec l'ancien mot de passe sont immédiatement déconnectés (`4003`), sauf la connexion qui a effectué la réinitialisation (qui reste ouverte, éventuellement déconnectée logiquement si elle était authentifiée) ; les appareils qui étaient dans une room/partie déclenchent le flux normal de déconnexion/grâce (`spec_session.md` §3).
+- Après succès, tous les appareils connectés avec l'ancien mot de passe sont immédiatement déconnectés (`4003`), sauf la connexion qui a effectué la réinitialisation (qui reste ouverte, éventuellement déconnectée logiquement si elle était authentifiée et détachée de sa room le cas échéant) ; les appareils qui étaient dans une room/partie déclenchent le flux normal de déconnexion/grâce (`spec_session.md` §3).
 
 ---
 
@@ -373,6 +373,7 @@ CREATE TABLE schema_migrations (
 - **Base** : fichier hors dépôt, permissions `0600`, requêtes paramétrées, `foreign_keys=ON`.
 - **Logs** : ne jamais journaliser mots de passe, jetons en clair, contenu des emails de réinitialisation ni identifiants SMTP.
 - **Comptes** : pseudo et email uniques ; validation de format avant accès base.
+- **Risque accepté v1 — email non vérifié** : un tiers peut enregistrer l'email d'un autre joueur ; la réinitialisation sera alors envoyée à ce tiers. La vérification d'email est hors v1 ; elle est recommandée avant une exposition publique large (migration `email_verified_at`).
 
 ---
 

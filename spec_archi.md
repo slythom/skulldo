@@ -76,7 +76,7 @@ Règles de dépendance strictes :
 - `engine` n'importe **rien** d'autre que la stdlib.
 - `session` connaît `engine` et `protocol`, jamais l'inverse.
 - `view` est la **seule** couche qui produit ce que voient les clients — le filtrage d'information cachée (§5.5 de la spec moteur) vit ici et nulle part ailleurs.
-- `lobby` est un paquet séparé : il porte les règles de salle d'attente (création, join, leave, kick, update, conditions de `start_game`) ; `session` orchestre la room, la partie et les timers ; `lobby` n'importe ni `engine` ni `session`.
+- `lobby` est un paquet séparé : il porte les règles de salle d'attente (création, join, leave, kick, update, conditions de `start_game`) ; `session` orchestre la room, la partie et les timers ; `lobby` peut connaître `protocol` et `store` ; il n'importe ni `engine` ni `session`.
 - `store` et `mail` ne connaissent ni `engine` ni `protocol` ; `session` les orchestre.
 
 ## 4. Contrat client ↔ serveur
