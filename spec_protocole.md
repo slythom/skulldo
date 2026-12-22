@@ -298,7 +298,7 @@ Règles de validation :
 - L'email est requis à l'inscription mais **non vérifié en v1** : il sert à la connexion et à la réinitialisation de mot de passe ([spec_persistance.md](spec_persistance.md) §6.1).
 - Le jeton de session est une chaîne opaque aléatoire d'au moins 256 bits, générée par le serveur, stockée hachée côté serveur et jamais loguée. Sa validité est de **30 jours glissants** : chaque `hello` réussi repousse l'expiration ; il est révoqué par `logout`, par une réinitialisation de mot de passe ou par révocation serveur ([spec_persistance.md](spec_persistance.md) §5).
 - Le client stocke le jeton de façon persistante (stockage sécurisé de la plateforme) et le renvoie dans `hello.token`.
-- La réinitialisation utilise un jeton à usage unique valable 1 h, envoyé par email. `request_password_reset` répond **toujours** `password_reset_requested` (réponse générique, pas d'énumération de comptes). `reset_password` révoque toutes les sessions du compte, **ferme immédiatement les connexions WebSocket actives du compte avec le code `4003`** (`SESSION_REVOKED`) et ne connecte pas automatiquement : le joueur doit se reconnecter avec son nouveau mot de passe ([spec_persistance.md](spec_persistance.md) §6, [spec_session.md](spec_session.md) §5.6). La connexion non authentifiée qui a envoyé `reset_password` reste ouverte.
+- La réinitialisation utilise un jeton à usage unique valable 1 h, envoyé par email. `request_password_reset` répond **toujours** `password_reset_requested` (réponse générique, pas d'énumération de comptes). `reset_password` révoque toutes les sessions du compte, **ferme immédiatement les autres connexions WebSocket actives du compte avec le code `4003`** (`SESSION_REVOKED`) et ne connecte pas automatiquement : le joueur doit se reconnecter avec son nouveau mot de passe ([spec_persistance.md](spec_persistance.md) §6, [spec_session.md](spec_session.md) §5.6). La connexion qui a envoyé `reset_password` reste ouverte ; si elle était authentifiée, son authentification est réinitialisée (`session { account: null }`).
 
 ### 4.3 Connexions multiples
 
@@ -582,7 +582,7 @@ Chaque entrée de `players` :
 
 | Champ | Type | Sémantique |
 |---|---|---|
-| `total_discs_on_mats` | int | Somme des `stack_count` (non éliminés). Borne les enchères ; vaut 0 en `ROUND_PREP`. |
+| `total_discs_on_mats` | int | Somme des `stack_count` (non éliminés). Borne les enchères ; vaut 0 au début de `ROUND_PREP`, puis augmente au fil des poses initiales. |
 | `challenger` | player_id \| null | Challenger de la manche, renseigné dès la fin des enchères et conservé jusqu'à la résolution de `ROUND_END` (`PENALTY`, `LAST_CHANCE_OFFER`, `DESIGNATE_FIRST_PLAYER` inclus). `null` en `ROUND_PREP` / `PLACE_OR_CHALLENGE` / `BIDDING` et en `GAME_END`. |
 | `target` | int \| null | Montant du défi retenu, renseigné dès la fin des enchères et conservé jusqu'à la résolution de `ROUND_END`. `null` en `GAME_END`. |
 | `revealed` | objet[] | Historique public ordonné des disques retournés pendant la tentative en cours : `{ "player": player_id, "disc": "flower"\|"skull"\|"last_chance" }`. `player` est le propriétaire du disque. Conservé pendant `PENALTY`, `LAST_CHANCE_OFFER` et `DESIGNATE_FIRST_PLAYER` pour l'affichage ; remis à `[]` à la résolution de `ROUND_END` (donc `[]` en `GAME_END` et en `ROUND_PREP`). `revealed_count` = `len(revealed)`. |

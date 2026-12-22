@@ -310,7 +310,7 @@ Traitement serveur, dans une transaction :
 
 ### 7.4 Réinitialisation
 
-- Tout le traitement §6.4 est dans une seule transaction : soit le mot de passe change et toutes les sessions sont révoquées, soit rien ne change.
+- Toute la partie base de §6.4 (étapes 3 à 7) est dans une seule transaction : soit le mot de passe change et toutes les sessions sont révoquées, soit rien ne change. La réponse réseau et la fermeture des WebSockets (étapes 8-9) ont lieu après le commit.
 - Verrouillage SQLite (`busy_timeout`) absorbe la concurrence entre connexions ; un échec `SQLITE_BUSY` résiduel est retourné en `INTERNAL_ERROR` (pas de mutation partielle).
 
 ### 7.5 Limites

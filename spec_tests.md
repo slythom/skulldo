@@ -371,7 +371,7 @@ go test ./internal/protocol -run=^$ -fuzz=FuzzProtocolDecode     -fuzztime=10s
 
 ---
 
-## 9. Hors périmètre et points ouverts
+## 9. Renvois, hors périmètre et points ouverts
 
 - **Tests du client Godot** (scènes, animations, UI) : stratégie GUT couverte par [spec_client_godot.md](spec_client_godot.md) §8.
 - **Tests détaillés de lobby** : couverts par §4.3 ; le paquet `lobby` reste distinct de `session` (cf. `spec_archi.md` §3).

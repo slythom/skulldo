@@ -173,7 +173,7 @@ TokenStore
 
 - **Login** : champs `identifier` (pseudo ou email) et `password` masqué ; bouton désactivé pendant l'envoi ; erreurs `INVALID_CREDENTIALS` affichées sans indiquer si le compte existe ; liens vers inscription et mot de passe oublié.
 - **Register** : `username`, `email`, `password` (+ confirmation locale du mot de passe) ; validation côté client indicative (longueurs, format email) ; le serveur reste l'autorité ; erreurs `INVALID_USERNAME`, `INVALID_EMAIL`, `INVALID_PASSWORD`, `USERNAME_TAKEN`, `EMAIL_TAKEN`.
-- **Mot de passe oublié** : saisie de l'email → message générique « Si un compte existe pour cet email, un lien a été envoyé » (toujours le même, cf. `spec_persistance.md` §6.3) ; écran de confirmation pour saisir le jeton reçu par email + nouveau mot de passe (+ confirmation) ; succès → retour à l'écran de connexion, aucun login automatique.
+- **Mot de passe oublié** : saisie de l'email → message générique « Si un compte existe pour cet email, un lien a été envoyé » (toujours le même, cf. `spec_persistance.md` §6.3) ; écran de confirmation pour saisir le jeton reçu par email + nouveau mot de passe (+ confirmation) ; succès → retour à l'écran de connexion, aucun login automatique. Si la connexion était authentifiée au moment du reset, le serveur renvoie `session { account: null }` après `password_reset` : le client vide son état d'authentification et revient à l'écran de connexion.
 - **Logout** : disponible uniquement hors room (ou en `LOBBY` après avoir quitté) ; efface le jeton et ramène à l'écran de connexion. En partie, l'action est masquée/désactivée.
 
 ### 4.4 Reconnexion

@@ -67,6 +67,8 @@ internal/
   view/                 # filtrage par joueur (information cachée §1.4)
   store/                # persistance SQLite (comptes, jetons — spec_persistance.md)
   mail/                 # envoi SMTP des emails de réinitialisation
+  testutil/             # helpers de test uniquement (horloge, SMTP, WS, scénarios)
+  server/               # tests E2E uniquement (httptest + clients WebSocket)
 ```
 
 Règles de dépendance strictes :
@@ -100,7 +102,7 @@ Ce que la spec moteur exclut explicitement mais que le serveur doit couvrir :
 
 | Sujet | Décision |
 |---|---|
-| Timeouts / joueur absent | Délai de grâce de 60 s (configurable) après déconnexion puis forfait automatique ; message explicite `forfeit` ; timers suspendus si aucun joueur non éliminé n'est connecté ; TTL de room 30 min sans membre connecté ([spec_session.md](spec_session.md) §2-4). |
+| Timeouts / joueur absent | Délai de grâce de 60 s (configurable) après déconnexion puis forfait automatique ; message explicite `forfeit` ; timers suspendus si aucun joueur non éliminé n'est connecté ; TTL de room 30 min sans joueur non éliminé connecté en `IN_GAME` (ou sans membre connecté en `LOBBY`) ([spec_session.md](spec_session.md) §2-4). |
 | Partie sans fin (§8.4) | Sans objet en v1 : `lone_skull_elimination=false` est retiré de `RulesConfig` ; la règle du crâne solitaire est toujours active, ce qui garantit la terminaison sans plafond de manches. |
 | Lobby / rooms / comptes | Protocole et messages couverts par [spec_protocole.md](spec_protocole.md) ; cycle de vie des rooms et timers par [spec_session.md](spec_session.md) ; persistance par [spec_persistance.md](spec_persistance.md). |
 | Règles maison | Passées via `RulesConfig` figée au démarrage de partie (§1.3). |

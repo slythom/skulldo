@@ -391,17 +391,25 @@ Deux joueurs à un seul crâne chacun peuvent passer éternellement. En v1, `lon
 Physiquement, les disques en main sont cachés derrière/tenus — leur **nombre** n'est pas explicitement public dans les règles, mais il est en grande partie déductible du nombre de pertes subies (publiques). Décision v1 : le nombre exact est **public** et exposé dans la vue par `players[].hand_count` ([spec_protocole.md](spec_protocole.md) §7.3) ; le contenu de la main reste privé au propriétaire (`self.hand`). Plus simple, quasi équivalent à la déduction naturelle, et cohérent avec un client sans calcul de règle. Pas de flag `[EXT]` en v1.
 
 ### 8.6 Reconnexion / joueur absent
-Hors scope moteur (le moteur ne connaît pas le temps). En v1, [spec_session.md](spec_session.md) §3-4 définit : délai de grâce de 60 s après déconnexion puis forfait automatique (`Forfeit`), message explicite `forfeit`, timers de grâce suspendus si aucun joueur non éliminé n'est connecté, TTL de room 30 min sans aucun membre connecté. Contrainte de conception : **tout état attendant un acteur unique doit pouvoir être mis en pause indéfiniment** — ce qui est naturel dans cette machine puisque rien ne progresse sans action.
+Hors scope moteur (le moteur ne connaît pas le temps). En v1, [spec_session.md](spec_session.md) §3-4 définit : délai de grâce de 60 s après déconnexion puis forfait automatique (`Forfeit`), message explicite `forfeit`, timers de grâce suspendus si aucun joueur non éliminé n'est connecté, TTL de room 30 min sans joueur non éliminé connecté en `IN_GAME` (ou sans membre connecté en `LOBBY`). Contrainte de conception : **tout état attendant un acteur unique doit pouvoir être mis en pause indéfiniment** — ce qui est naturel dans cette machine puisque rien ne progresse sans action.
 
 ### 8.7 Ordre de résolution si plusieurs événements de fin coïncident
 Ex. : le Challenger atteint son pari (victoire de défi → il gagne) **au moment même** où il ne resterait qu'un survivant ? En pratique impossible de coïncider sur le même disque, mais l'ordre de vérification de `ROUND_END` (succès d'abord, survivants ensuite) est fixé arbitrairement — cohérent avec l'esprit des règles.
 
 ---
 
-## 9. Hors périmètre (specs à venir)
+## 9. Hors périmètre
 
-- Protocole réseau, vues filtrées, comptes, lobby/rooms → couverts par [spec_protocole.md](spec_protocole.md).
-- Timeouts, joueurs absents, forfait, cycle de room, TTL → couverts par [spec_session.md](spec_session.md).
-- Persistance (comptes, jetons, réinitialisation) → [spec_persistance.md](spec_persistance.md) ; historique et statistiques hors v1.
-- Client Godot (rendu, 3D, mobile) → couvert par [spec_client_godot.md](spec_client_godot.md).
+**Couverts par d'autres specs :**
+
+- Protocole réseau, vues filtrées, comptes, lobby/rooms → [spec_protocole.md](spec_protocole.md).
+- Timeouts, joueurs absents, forfait, cycle de room, TTL → [spec_session.md](spec_session.md).
+- Persistance (comptes, jetons, réinitialisation) → [spec_persistance.md](spec_persistance.md).
+- Client Godot (rendu, 3D, mobile) → [spec_client_godot.md](spec_client_godot.md).
+
+**Hors v1 / à venir :**
+
 - IA / bots, spectateurs, replays.
+- Historique et statistiques.
+- Design/UX, graphismes, sons.
+- Exploitation (déploiement, sauvegardes, supervision — `ops` à écrire).

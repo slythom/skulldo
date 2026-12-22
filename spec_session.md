@@ -34,7 +34,7 @@
 
 - Rooms, parties, timers et présence vivent en mémoire ; un redémarrage du serveur les détruit.
 - Comptes et jetons sont persistés ([spec_persistance.md](spec_persistance.md)) et survivent au redémarrage.
-- Un seul acteur connecté par compte : une nouvelle connexion avec le même jeton remplace l'ancienne (`4002`, cf. `spec_protocole.md` §4.3).
+- Une seule connexion active par compte : une nouvelle connexion avec un jeton valide remplace l'ancienne (`4002`, cf. `spec_protocole.md` §4.3).
 
 ---
 
@@ -235,7 +235,7 @@ Dans l'acteur de la room :
 
 1. annuler le timer de grâce du joueur (incrément de l'epoch) ;
 2. marquer le membre `connected: true` ;
-3. annuler le timer TTL de la room s'il était actif ;
+3. annuler le timer TTL de la room s'il était actif et que la reconnexion concerne un joueur non éliminé en `IN_GAME` ou un membre en `LOBBY` ;
 4. diffuser `room` aux membres connectés ;
 5. envoyer au joueur `welcome` (via le protocole), puis `room`, puis la `view` courante s'il y a une partie en cours ;
 6. reprendre les timers de grâce suspendus des autres joueurs déconnectés si un joueur non éliminé est de nouveau connecté.
@@ -281,7 +281,7 @@ Toutes les valeurs sont des défauts configurables côté serveur (fichier de co
 | Paramètre | Défaut | Rôle |
 |---|---|---|
 | `disconnect_grace_ms` | `60000` (60 s) | Délai avant forfait automatique d'un joueur déconnecté en partie (§3.2). |
-| `room_idle_ttl_ms` | `1800000` (30 min) | Durée de vie d'une room sans aucun membre connecté (§2.1). |
+| `room_idle_ttl_ms` | `1800000` (30 min) | Durée de vie d'une room sans joueur non éliminé connecté en `IN_GAME`, ou sans membre connecté en `LOBBY` (§2.1). |
 | `max_rooms` | `500` | Nombre maximal de rooms simultanées ; au-delà, `create_room` renvoie `SERVER_BUSY`. |
 | `max_players_per_room` | `6` | Capacité fixe d'une room (règles du jeu : 3 à 6 joueurs). |
 | `max_connections_per_account` | `1` | Une nouvelle connexion authentifiée remplace l'ancienne (`4002`). |
