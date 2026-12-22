@@ -143,6 +143,12 @@ sequenceDiagram
     end
 ```
 
+### 3.6 Aucun timeout de tour (limite v1)
+
+- En v1, le serveur n'impose **aucun délai de tour** : un joueur connecté mais inactif peut laisser la partie en attente indéfiniment, dans n'importe quel état attendant une action (`ROUND_PREP`, `BIDDING`, `REVEAL_*`, `PENALTY`, etc.).
+- Le délai de grâce (§3.2) ne s'applique **qu'à la déconnexion** ; il ne mesure pas l'inactivité d'un joueur connecté.
+- Évolution possible (hors v1) : timer configurable par état avec action par défaut (ex. `Pass` en `BIDDING`, `RefuseLastChance` en `LAST_CHANCE_OFFER`) ou mise en pause/forfait ; ce comportement devra alors être spécifié ici et, si nécessaire, dans `spec_moteur.md`.
+
 ---
 
 ## 4. Forfait
