@@ -323,5 +323,5 @@ Toutes les valeurs sont des défauts configurables côté serveur (fichier de co
 - **Persistance des comptes, jetons et réinitialisation** : couverte par [spec_persistance.md](spec_persistance.md) ; historique et statistiques hors v1.
 - **Déploiement, observabilité, métriques, logs, supervision** : `ops` (à écrire).
 - **Matchmaking et lobby avancé** : hors v1.
-- **Client Godot** (gestion de la reconnexion, affichage des timers de grâce) : `spec_client` (à écrire).
+- **Client Godot** (gestion de la reconnexion, affichage des timers de grâce) : couvert par [spec_client_godot.md](spec_client_godot.md).
 - **Multi-instance / routage sticky** : hors v1 ; les rooms sont locales au processus.

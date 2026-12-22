@@ -16,6 +16,7 @@ Jeu de plateau **Skull** (Hervé Marly) en ligne : serveur **Go** autoritaire, c
 | 5 | [spec_session.md](spec_session.md) | Cycle de vie serveur : rooms, présence, grâce, forfait, concurrence, arrêt |
 | 6 | [spec_persistance.md](spec_persistance.md) | SQLite : comptes, jetons, réinitialisation par email, SMTP |
 | 7 | [spec_tests.md](spec_tests.md) | Stratégie et outillage de tests, invariants, couverture, CI |
+| 8 | [spec_client_godot.md](spec_client_godot.md) | Client Godot 4.8 : architecture, écrans, réseau, reconnexion, animations, tests GUT |
 
 ## Prérequis
 

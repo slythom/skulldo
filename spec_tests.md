@@ -358,7 +358,7 @@ go test ./internal/protocol -run=^$ -fuzz=FuzzProtocolDecode     -fuzztime=10s
 
 ## 9. Hors périmètre et points ouverts
 
-- **Tests du client Godot** (scènes, animations, UI) : `spec_client` (à écrire).
+- **Tests du client Godot** (scènes, animations, UI) : stratégie GUT couverte par [spec_client_godot.md](spec_client_godot.md) §8.
 - **Benchmarks de performance et profils** : à ajouter quand le serveur sera implémenté (packages `bench_test.go`, `go test -bench`).
 - **Tests de charge / stress multi-clients** : hors v1, à définir avec `ops`.
 - **Tests de sécurité offensifs / pentest** : hors v1 ; `govulncheck` et analyse statique restent en CI.

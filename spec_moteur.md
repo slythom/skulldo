@@ -402,5 +402,5 @@ Ex. : le Challenger atteint son pari (victoire de défi → il gagne) **au momen
 - Protocole réseau, vues filtrées, comptes, lobby/rooms → couverts par [spec_protocole.md](spec_protocole.md).
 - Timeouts, joueurs absents, forfait, cycle de room, TTL → couverts par [spec_session.md](spec_session.md).
 - Persistance (comptes, jetons, réinitialisation) → [spec_persistance.md](spec_persistance.md) ; historique et statistiques hors v1.
-- Client Godot (rendu, 3D, mobile) → `spec_client` (à écrire).
+- Client Godot (rendu, 3D, mobile) → couvert par [spec_client_godot.md](spec_client_godot.md).
 - IA / bots, spectateurs, replays.
