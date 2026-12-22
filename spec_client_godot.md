@@ -1,6 +1,6 @@
 # Spec — Client Godot skulldo
 
-> **Statut :** draft v1 — décisions figées, aucune implémentation n'existe encore.
+> **Statut :** draft v1 — décisions v1 actées, aucune implémentation n'existe encore ; points ouverts listés dans les specs.
 > **Périmètre :** architecture du client Godot 4.8, écrans, machine d'état UI, consommation du protocole, reconnexion, stockage du jeton, animations/feedback, ergonomie mobile paysage, tests GUT.
 > **Références :** [spec_archi.md](spec_archi.md) · [spec_protocole.md](spec_protocole.md) · [spec_session.md](spec_session.md) · [spec_persistance.md](spec_persistance.md) · [spec_tests.md](spec_tests.md)
 
@@ -135,6 +135,7 @@ stateDiagram-v2
   4. `room.state == IN_GAME` et `view.state == GAME_END` → `RESULTS` ;
   5. `room.state == IN_GAME` → `GAME`.
 - Une déconnexion n'efface pas l'écran courant : un overlay/bannière de reconnexion s'affiche par-dessus ; à la reprise, les snapshots `room` + `view` restaurent l'écran correct.
+- `room_left` (`left`, `kicked` ou `room_closed`) → retour à `LOBBY_HOME` avec un message adapté ; `room_closed` indique une room détruite par TTL.
 
 ---
 
@@ -183,6 +184,7 @@ TokenStore
 - Une action en attente (`pending_action_id`) est annulée à la déconnexion : le client attend la `view` de resynchronisation avant de réactiver les actions (les actions ne sont pas idempotentes).
 - Codes de fermeture :
   - `4002` (session remplacée) : **ne pas** se reconnecter automatiquement ; afficher « session ouverte sur un autre appareil » et revenir à l'écran de connexion ;
+  - `4003` (session révoquée, ex. mot de passe réinitialisé) : effacer le jeton local, **ne pas** se reconnecter automatiquement ; afficher « session expirée, reconnectez-vous » et revenir à l'écran de connexion ;
   - `4001` (protocole non supporté) : message « mise à jour requise », pas de reconnexion automatique ;
   - `1001` (serveur en arrêt) et coupures réseau : reconnexion avec backoff ;
   - `1000` : traiter comme déconnexion normale (reconnexion si le joueur était en session).
@@ -211,7 +213,7 @@ TokenStore
 ### 5.2 Accueil (`LobbyScreen`)
 
 - Affiche le pseudo et l'email du compte, bouton déconnexion.
-- **Créer une room** : bouton principal ; panneau avancé pour les règles maison (`challenges_to_win`, `last_chance_disc`, `double_elimination_first_player`) avec valeurs par défaut ; pas de `lone_skull_elimination` (retiré en v1).
+- **Créer une room** : bouton principal ; panneau avancé pour les règles maison configurables (`last_chance_disc`) avec valeur par défaut ; `challenges_to_win` est fixé à 2 en v1 (pas de sélecteur) ; `double_elimination_first_player` n'a qu'une valeur en v1 (`next_after_challenger`, pas de sélecteur nécessaire) ; pas de `lone_skull_elimination` (retiré en v1).
 - **Rejoindre une room** : champ code à 6 caractères (saisie automatiquement en majuscules), bouton rejoindre.
 - Gestion des erreurs : `ROOM_NOT_FOUND`, `ROOM_FULL`, `ROOM_IN_GAME`, `ALREADY_IN_ROOM`, `SERVER_BUSY`, `RATE_LIMITED`.
 
@@ -249,7 +251,7 @@ TokenStore
 - Bannière de tour / « À vous de jouer ».
 - Toast d'erreur pour les `error`.
 - Overlay de reconnexion.
-- Écran/overlay de fin de partie (`RESULTS`) : vainqueur (`winner`), raison (`GameEnded.reason`), scores (`challenges_won`), éliminés ; reste affiché jusqu'à la réception de `room` en `LOBBY`, puis retour à `RoomScreen` (rematch possible par l'hôte).
+- Écran/overlay de fin de partie (`RESULTS`) : vainqueur (`winner`), raison (`end_reason`, miroir de `GameEnded.reason`), scores (`challenges_won`), éliminés ; reste affiché jusqu'à la réception de `room` en `LOBBY` (l'UI garde localement le dernier résultat), puis retour à `RoomScreen` (rematch possible par l'hôte).
 
 ### 5.5 Accessibilité et ergonomie
 
@@ -317,7 +319,7 @@ TokenStore
 - **Tests unitaires (`tests/unit/`)** — cœur pur, sans scène ni réseau réel :
   - `protocol.gd` : construction des messages (`hello`, `register`, `login`, `action`, `forfeit`, `ping`/`pong`, reset), sérialisation JSON, lecture des messages serveur, champs inconnus ignorés, `kind` inconnu ignoré ;
   - `error_codes.gd` : mapping de chaque code connu vers un texte français, code inconnu → texte générique ;
-  - `reconnect_policy.gd` : séquence de backoff, plafond, réinitialisation, non-reconnexion sur `4002`/`4001` ;
+  - `reconnect_policy.gd` : séquence de backoff, plafond, réinitialisation, non-reconnexion sur `4002`/`4003`/`4001` ;
   - `app.gd` / routage : priorité des écrans selon `welcome`, `room`, `view` (auth, lobby, room, game, results) ;
   - `game_store.gd` : remplacement complet de la vue, `seq`, file d'événements, vidage au resync ;
   - `token_store.gd` : sauvegarde/lecture/effacement via fake ;
@@ -329,7 +331,7 @@ TokenStore
   - `DiscDiscarded` : le type n'est affiché que si le joueur courant est le Challenger et que `disc` est présent ;
   - reconnexion : overlay, vidage de la file d'événements, reprise sur `room` + `view` ;
   - résultats : `GAME_END` puis `room` en `LOBBY` → retour salle d'attente.
-- **Pas de tests réseau réels dans GUT** : les scénarios bout en bout serveur+client restent couverts côté serveur (`spec_tests.md` §4.5) ; un test manuel avec deux clients Godot sert de recette.
+- **Pas de tests réseau réels dans GUT** : les scénarios bout en bout serveur+client restent couverts côté serveur (`spec_tests.md` §4.6) ; un test manuel avec deux clients Godot sert de recette.
 - Aucun `await get_tree().create_timer(...)` long dans les tests ; utiliser des signaux/trames simulées et `await` sur des signaux émis immédiatement.
 
 ---
@@ -343,7 +345,7 @@ TokenStore
 - **Ouvrir plusieurs actions en parallèle** : une seule action en vol.
 - **Stocker le jeton en clair dans les logs** ou dans un fichier non prévu.
 - **Chaînes en dur dans les scènes** : passer par les clés de `ui/strings.gd`.
-- **Se reconnecter après `4002`/`4001`** : afficher l'état approprié et s'arrêter.
+- **Se reconnecter après `4002`/`4003`/`4001`** : afficher l'état approprié et s'arrêter.
 - **Supposer que les animations pilotent l'état** : l'état est toujours piloté par la `view`.
 
 ---

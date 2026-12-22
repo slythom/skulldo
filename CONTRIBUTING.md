@@ -1,6 +1,6 @@
 # Contribuer à skulldo
 
-> **Statut :** cadre documentaire `draft v1` — aucune implémentation n'existe encore.
+> **Statut :** cadre documentaire `draft v1` — décisions v1 actées, aucune implémentation n'existe encore ; points ouverts listés dans les specs.
 > Ce document complète le [README.md](README.md) et les spécifications ; en cas de doute sur une règle ou un comportement, la spec concernée fait foi.
 
 ---
@@ -61,6 +61,7 @@ go test ./... -race -count=1
 |---|---|---|
 | Moteur | `internal/engine` | ≥ 95 % + 11 invariants couverts |
 | Protocole / vues | `internal/protocol`, `internal/view` | ≥ 85 % |
+| Lobby | `internal/lobby` | ≥ 85 % |
 | Session | `internal/session` | ≥ 85 % |
 | Persistance / email | `internal/store`, `internal/mail` | ≥ 85 % |
 

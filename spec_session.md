@@ -1,6 +1,6 @@
 # Spec — Session serveur skulldo
 
-> **Statut :** draft v1 — décisions figées, aucune implémentation n'existe encore.
+> **Statut :** draft v1 — décisions v1 actées, aucune implémentation n'existe encore ; points ouverts listés dans les specs.
 > **Périmètre :** comportement serveur hors machine à états et hors format réseau : cycle de vie des rooms/parties, présence, délai de grâce, forfait, concurrence, arrêt propre, limites et configuration.
 > **Références :** [spec_archi.md](spec_archi.md) · [spec_moteur.md](spec_moteur.md) · [spec_protocole.md](spec_protocole.md) · [regles_skull.md](regles_skull.md)
 
@@ -9,7 +9,7 @@
 - Déconnexion en partie : **délai de grâce de 60 s** (configurable), puis forfait automatique.
 - Forfait (déconnexion expirée ou message explicite `forfeit`) : **élimination immédiate** ; la manche continue si elle reste jouable, sinon elle s'arrête sans résultat de défi.
 - Le joueur forfait **reste membre** de la room comme éliminé ; il suit la partie s'il est connecté.
-- Room sans aucun joueur connecté : **TTL de 30 min** (configurable), puis destruction.
+- Room inactive (aucun non-éliminé connecté en `IN_GAME`, aucun membre connecté en `LOBBY`) : **TTL de 30 min** (configurable), puis destruction.
 - `lone_skull_elimination=false` **interdit en v1** : la règle du crâne solitaire est toujours active, donc pas de partie sans fin ni de plafond de manches.
 - Une room = **un acteur sérialisé** ; toutes ses opérations passent par une file unique.
 
@@ -28,6 +28,7 @@
 - Chaque room possède une file de messages traitée séquentiellement par un seul acteur (goroutine).
 - Actions de jeu, `forfeit`, connexions/déconnexions, expirations de timers et opérations de lobby sont toutes sérialisées dans cette file.
 - Conséquence : pas de course entre un timer de grâce et une reconnexion, pas de `seq` incohérent, pas de mutation concurrente du moteur.
+- Les opérations de salle d'attente (création, join, leave, kick, update, conditions de `start_game`) sont implémentées dans le paquet séparé `lobby` ([spec_archi.md](spec_archi.md) §3) ; `session` orchestre l'acteur de room, la partie et les timers.
 
 ### 1.3 État en mémoire
 
@@ -59,9 +60,11 @@ stateDiagram-v2
 
 ### 2.1 TTL d'inactivité
 
-- Un timer TTL (défaut **30 minutes**, configurable via `room_idle_ttl_ms`) démarre dès qu'une room n'a **plus aucun joueur connecté** (membres éliminés inclus), en `LOBBY` comme en `IN_GAME`.
-- La reconnexion d'un membre annule le timer ; une nouvelle déconnexion du dernier joueur le redémarre.
-- À l'expiration : la room et la partie sont détruites, tous les timers associés sont annulés. Aucun message n'est envoyé (personne n'est connecté). Les comptes restent libres de créer/rejoindre une autre room.
+- Un timer TTL (défaut **30 minutes**, configurable via `room_idle_ttl_ms`) démarre :
+  - en `LOBBY`, dès qu'aucun **membre** n'est connecté ;
+  - en `IN_GAME`, dès qu'aucun **joueur non éliminé** n'est connecté (les spectateurs éliminés connectés ne maintiennent pas la room en vie).
+- La reconnexion d'un membre en `LOBBY`, ou d'un joueur non éliminé en `IN_GAME`, annule le timer ; une nouvelle déconnexion qui remplit à nouveau la condition le redémarre.
+- À l'expiration : la room et la partie sont détruites, tous les timers associés sont annulés. Si des membres sont encore connectés (uniquement des spectateurs éliminés en `IN_GAME`), le serveur leur envoie `room_left` avec `reason: "room_closed"` avant la destruction. Sinon, aucun message n'est envoyé. Les comptes restent libres de créer/rejoindre une autre room.
 - Si la room est vide par départ explicite du dernier membre en `LOBBY`, elle est détruite immédiatement (sans attendre le TTL), conformément à `spec_protocole.md` §6.2.
 
 ### 2.2 Transfert d'hôte
@@ -112,7 +115,7 @@ Une déconnexion ne modifie jamais l'état du moteur : le siège est conservé e
 
 - Les timers de grâce ne s'appliquent que s'il reste **au moins un joueur non éliminé connecté** dans la room.
 - Si tous les joueurs non éliminés sont déconnectés, la partie est **gelée** et les timers de grâce sont suspendus (aucun forfait n'est appliqué). Ils reprennent dès qu'un joueur non éliminé se reconnecte.
-- Le TTL de room (§2.1) reste indépendant : il démarre dès qu'il n'y a plus **aucun** membre connecté (éliminés inclus).
+- Le TTL de room (§2.1) démarre dans les mêmes conditions en `IN_GAME` : dès qu'il n'y a plus aucun **joueur non éliminé** connecté (même si des spectateurs éliminés restent connectés). En `LOBBY`, il démarre quand plus aucun membre n'est connecté. À l'expiration, les spectateurs éliminés encore connectés reçoivent `room_left` (`room_closed`).
 - Si la room est détruite par TTL avant toute reprise, aucun forfait n'est nécessaire.
 
 Cette règle évite qu'une coupure générale (serveur réseau, panne Wi-Fi) n'élimine tout le monde et ne laisse une partie sans vainqueur.
@@ -224,7 +227,7 @@ Dans l'acteur de la room :
 
 1. marquer le membre `connected: false` ;
 2. diffuser `room` aux membres connectés ;
-3. si la room n'a plus aucun membre connecté : démarrer/réarmer le timer TTL ;
+3. si la room n'a plus aucun joueur non éliminé connecté en `IN_GAME` (ou plus aucun membre connecté en `LOBBY`) : démarrer/réarmer le timer TTL ;
 4. si `IN_GAME` et le joueur remplit les conditions de §3.2 : démarrer le timer de grâce avec l'epoch courante ;
 5. si le joueur était le dernier joueur non éliminé connecté : suspendre les timers de grâce des autres joueurs déconnectés (§3.3).
 
@@ -236,6 +239,13 @@ Dans l'acteur de la room :
 4. diffuser `room` aux membres connectés ;
 5. envoyer au joueur `welcome` (via le protocole), puis `room`, puis la `view` courante s'il y a une partie en cours ;
 6. reprendre les timers de grâce suspendus des autres joueurs déconnectés si un joueur non éliminé est de nouveau connecté.
+
+### 5.6 Révocation de sessions (réinitialisation de mot de passe)
+
+- Lors d'un `reset_password` réussi, le serveur ferme immédiatement toutes les connexions WebSocket actives du compte avec le code `4003` (`SESSION_REVOKED`) ([spec_persistance.md](spec_persistance.md) §6.4).
+- La connexion qui a envoyé `reset_password` (authentifiée ou non) n'est pas fermée ; si elle était authentifiée, son authentification est réinitialisée (`session { account: null }` après `password_reset`).
+- Si le compte était dans une room ou une partie, la fermeture déclenche le flux normal de déconnexion : présence `false`, timer de grâce éventuel, etc. (§3). L'appartenance à la room est conservée ; le joueur pourra se reconnecter après `login` avec un nouveau jeton.
+- Aucun événement de jeu n'est émis par cette révocation : seule la fermeture WebSocket `4003` est observée par le client.
 
 ---
 
@@ -285,7 +295,7 @@ Toutes les valeurs sont des défauts configurables côté serveur (fichier de co
 **Précisions :**
 
 - `lone_skull_elimination` n'est pas configurable en v1 : la règle du crâne solitaire est toujours active, ce qui garantit la terminaison des parties sans plafond de manches (`spec_protocole.md` §6.4).
-- `challenges_to_win`, `last_chance_disc` et `double_elimination_first_player` restent des règles de jeu (`RulesConfig`), figées au démarrage de la partie.
+- `last_chance_disc` et `double_elimination_first_player` restent des règles de jeu (`RulesConfig`), figées au démarrage de la partie ; `challenges_to_win` est fixé à 2 en v1.
 - Les limites de débit s'appliquent par connexion ; une connexion fermée libère ses compteurs.
 - Les compteurs et timers sont locaux au serveur ; en cas de déploiement multi-instance, les rooms devraient être routées de façon sticky (hors v1).
 
@@ -299,17 +309,18 @@ Toutes les valeurs sont des défauts configurables côté serveur (fichier de co
 | Déconnexion en `IN_GAME`, joueur non éliminé | Timer de grâce 60 s ; la partie attend ; reconnexion avant expiration = reprise ; expiration = forfait. |
 | Déconnexion en `IN_GAME`, joueur éliminé non attendu | Aucun timer ; simple observateur absent. |
 | Déconnexion en `IN_GAME`, acteur attendu déjà éliminé | Timer de grâce ; à l'expiration, action par défaut (`DesignateFirstPlayer` suivant / `PickDiscToDiscard(0)`). |
-| Tous les joueurs non éliminés déconnectés | Timers de grâce suspendus, partie gelée ; reprise à la reconnexion d'un non-éliminé ; TTL si aucun membre connecté. |
+| Tous les joueurs non éliminés déconnectés | Timers de grâce suspendus, partie gelée ; le TTL démarre (aucun non-éliminé connecté, même si des spectateurs éliminés restent connectés) ; reprise à la reconnexion d'un non-éliminé ; à l'expiration, room détruite et spectateurs connectés reçoivent `room_left` (`room_closed`). |
 | Reconnexion pendant le délai de grâce | Timer annulé ; `room` + `view` renvoyés ; jeu normal. |
 | Reconnexion après expiration | Forfait déjà appliqué ; le joueur revient en éliminé et reçoit `room` + `view`. |
 | `forfeit` explicite en partie | Même traitement que l'expiration du délai ; le joueur reste membre éliminé. |
+| `reset_password` pendant une partie | Toutes les sessions du compte sont révoquées ; les WebSockets actives du compte sont fermées `4003` (la connexion de reset reste ouverte ; si elle était authentifiée, son authentification est réinitialisée) ; la fermeture déclenche le flux de déconnexion/grâce ; l'appartenance à la room est conservée. |
 | `forfeit` par un joueur déjà éliminé | `ALREADY_ELIMINATED`. |
 | `forfeit` en `LOBBY` | `NOT_IN_GAME` (utiliser `leave_room`). |
 | Forfait alors qu'il ne reste qu'un autre joueur | `GAME_END` immédiat, l'autre joueur vainqueur (`last_survivor`). |
 | Forfait du Challenger / chooser / plus haute enchère / pari devenu impossible | Manche arrêtée sans résultat (`RoundEnded.result = "aborted"`), puis manche suivante ou fin de partie. |
 | Forfait d'un joueur non impliqué dans une manche jouable | La manche continue ; ses disques sont retirés ; les références (`first_player`, acteurs, enchères, cibles) sont mises à jour. |
 | Dernier membre quitte le `LOBBY` explicitement | Room détruite immédiatement. |
-| TTL expiré | Room détruite ; timers annulés ; comptes libres. |
+| TTL expiré | Room détruite ; timers annulés ; spectateurs éventuellement connectés reçoivent `room_left` (`room_closed`) ; comptes libres. |
 | Arrêt du serveur | WebSockets fermées `1001` ; rooms perdues ; comptes/jetons conservés. |
 | Redémarrage | Reconnexion avec jeton → `welcome` sans room ; créer/rejoindre une nouvelle room. |
 

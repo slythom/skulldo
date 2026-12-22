@@ -2,7 +2,7 @@
 
 Jeu de plateau **Skull** (Hervé Marly) en ligne : serveur **Go** autoritaire, client **Godot 4.8**, échanges en **WebSocket + JSON**.
 
-> **Statut :** cadre documentaire `draft v1` — spécifications figées, **aucune implémentation n'existe encore**.
+> **Statut :** cadre documentaire `draft v1` — décisions v1 actées, **aucune implémentation n'existe encore** ; points ouverts listés dans les specs.
 > Les specs sont la source de vérité du projet.
 
 ## Documentation

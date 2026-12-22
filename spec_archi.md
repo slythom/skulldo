@@ -1,6 +1,6 @@
 # Spec — Architecture skulldo
 
-> **Statut :** draft v1 — décisions figées, aucune implémentation n'existe encore.
+> **Statut :** draft v1 — décisions v1 actées, aucune implémentation n'existe encore ; points ouverts listés dans les specs.
 > **Référence règles :** [regles_skull.md](regles_skull.md)
 > **Référence moteur :** [spec_moteur.md](spec_moteur.md)
 > **Référence protocole :** [spec_protocole.md](spec_protocole.md)
@@ -63,7 +63,7 @@ internal/
     engine_test.go      # invariants §7
   protocol/             # sérialisation actions/événements/vues (JSON ⇄ types)
   session/              # room = partie en cours, timeouts, joueurs absents
-  lobby/                # création/rejoinder parties, matchmaking minimal
+  lobby/                # salle d'attente (paquet séparé) : création/rejoindre, hôte, règles, présence
   view/                 # filtrage par joueur (information cachée §1.4)
   store/                # persistance SQLite (comptes, jetons — spec_persistance.md)
   mail/                 # envoi SMTP des emails de réinitialisation
@@ -74,6 +74,7 @@ Règles de dépendance strictes :
 - `engine` n'importe **rien** d'autre que la stdlib.
 - `session` connaît `engine` et `protocol`, jamais l'inverse.
 - `view` est la **seule** couche qui produit ce que voient les clients — le filtrage d'information cachée (§5.5 de la spec moteur) vit ici et nulle part ailleurs.
+- `lobby` est un paquet séparé : il porte les règles de salle d'attente (création, join, leave, kick, update, conditions de `start_game`) ; `session` orchestre la room, la partie et les timers ; `lobby` n'importe ni `engine` ni `session`.
 - `store` et `mail` ne connaissent ni `engine` ni `protocol` ; `session` les orchestre.
 
 ## 4. Contrat client ↔ serveur
@@ -119,4 +120,4 @@ Ce que la spec moteur exclut explicitement mais que le serveur doit couvrir :
 - Lobby, rooms, comptes → [spec_protocole.md](spec_protocole.md).
 - Persistance (SQLite, comptes, jetons, réinitialisation) → [spec_persistance.md](spec_persistance.md) ; historique et statistiques hors v1.
 - Bots/IA, spectateurs, replays.
-- Règles maison (flags `RulesConfig` définis au fur et à mesure).
+- Règles maison : flags `RulesConfig`, définis au fil du développement — état courant dans [spec_protocole.md](spec_protocole.md) §6.4.

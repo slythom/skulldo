@@ -1,6 +1,6 @@
 # Spec — Protocole réseau skulldo
 
-> **Statut :** draft v1 — décisions figées, aucune implémentation n'existe encore.
+> **Statut :** draft v1 — décisions v1 actées, aucune implémentation n'existe encore ; points ouverts listés dans les specs.
 > **Périmètre :** tout le réseau : transport WebSocket, cycle de connexion, comptes, lobby/rooms, partie (actions, événements, vues).
 > **Références :** [regles_skull.md](regles_skull.md) · [spec_moteur.md](spec_moteur.md) · [spec_archi.md](spec_archi.md) · [spec_session.md](spec_session.md) · [spec_persistance.md](spec_persistance.md)
 > **Dépendance :** les comptes étant requis dès la v1, la persistance ([spec_persistance.md](spec_persistance.md)) est un prérequis de mise en œuvre.
@@ -96,6 +96,7 @@ Cette spec couvre tous les messages réseau : handshake, comptes, lobby/rooms, p
 | `4000` | Inactivité / timeout applicatif |
 | `4001` | Version de protocole non supportée |
 | `4002` | Session remplacée par une nouvelle connexion du même compte |
+| `4003` | Session révoquée (réinitialisation de mot de passe ou révocation serveur) |
 
 Le motif (`reason`) est informatif et non contractuel.
 
@@ -167,6 +168,7 @@ puis la vue filtrée de Carol :
     "first_player": 0,
     "expected_actors": [2],
     "winner": null,
+    "end_reason": null,
     "players": [
       { "id": 0, "username": "alice", "eliminated": false, "mat_flipped": false, "challenges_won": 0, "stack_count": 2, "hand_count": 2 },
       { "id": 1, "username": "bob", "eliminated": false, "mat_flipped": false, "challenges_won": 0, "stack_count": 2, "hand_count": 2 },
@@ -292,14 +294,15 @@ Règles de validation :
 | `reset_password` | `token` valide, non utilisé, non expiré | `INVALID_RESET_TOKEN` |
 
 - `register` et `login` sont refusés si la connexion est déjà authentifiée (`ALREADY_AUTHENTICATED`).
+- `request_password_reset` et `reset_password` sont autorisés sur une connexion authentifiée ou non. Si la connexion qui envoie `reset_password` était authentifiée, elle n'est pas fermée : son authentification est réinitialisée (le serveur lui envoie `session { account: null }` après `password_reset`) ; les autres connexions actives du compte sont fermées avec `4003`.
 - L'email est requis à l'inscription mais **non vérifié en v1** : il sert à la connexion et à la réinitialisation de mot de passe ([spec_persistance.md](spec_persistance.md) §6.1).
 - Le jeton de session est une chaîne opaque aléatoire d'au moins 256 bits, générée par le serveur, stockée hachée côté serveur et jamais loguée. Sa validité est de **30 jours glissants** : chaque `hello` réussi repousse l'expiration ; il est révoqué par `logout`, par une réinitialisation de mot de passe ou par révocation serveur ([spec_persistance.md](spec_persistance.md) §5).
 - Le client stocke le jeton de façon persistante (stockage sécurisé de la plateforme) et le renvoie dans `hello.token`.
-- La réinitialisation utilise un jeton à usage unique valable 1 h, envoyé par email. `request_password_reset` répond **toujours** `password_reset_requested` (réponse générique, pas d'énumération de comptes). `reset_password` révoque toutes les sessions du compte et ne connecte pas automatiquement : le joueur doit se reconnecter avec son nouveau mot de passe ([spec_persistance.md](spec_persistance.md) §6).
+- La réinitialisation utilise un jeton à usage unique valable 1 h, envoyé par email. `request_password_reset` répond **toujours** `password_reset_requested` (réponse générique, pas d'énumération de comptes). `reset_password` révoque toutes les sessions du compte, **ferme immédiatement les connexions WebSocket actives du compte avec le code `4003`** (`SESSION_REVOKED`) et ne connecte pas automatiquement : le joueur doit se reconnecter avec son nouveau mot de passe ([spec_persistance.md](spec_persistance.md) §6, [spec_session.md](spec_session.md) §5.6). La connexion non authentifiée qui a envoyé `reset_password` reste ouverte.
 
 ### 4.3 Connexions multiples
 
-- Une nouvelle connexion authentifiée avec le jeton d'un compte déjà connecté **remplace** l'ancienne : le serveur ferme l'ancienne avec `4002` (`SESSION_REPLACED`) et rattache le compte à la nouvelle connexion.
+- Une nouvelle connexion authentifiée avec un jeton valide d'un compte déjà connecté **remplace** l'ancienne : le serveur ferme l'ancienne avec `4002` (`SESSION_REPLACED`) et rattache le compte à la nouvelle connexion.
 - L'appartenance éventuelle à une room/partie est conservée ; la nouvelle connexion reçoit `room` et, le cas échéant, `view`.
 - L'ancien client ne doit pas se reconnecter automatiquement après `4002`.
 
@@ -348,8 +351,8 @@ Aucun succès n'est acquitté par un message générique : la réponse est le sn
 | `register` | `username`, `email`, `password` | non authentifié | `session` |
 | `login` | `identifier` (pseudo ou email), `password` | non authentifié | `session` |
 | `logout` | — | authentifié, hors room | `session` (`account: null`) |
-| `request_password_reset` | `email` | non authentifié | `password_reset_requested` |
-| `reset_password` | `token`, `new_password` | non authentifié | `password_reset` |
+| `request_password_reset` | `email` | toujours autorisé (authentifié ou non) | `password_reset_requested` |
+| `reset_password` | `token`, `new_password` | toujours autorisé (authentifié ou non) | `password_reset` |
 | `ping` | `id` opt. | après `hello` | `pong` |
 | `pong` | `id` opt. | après `hello` | aucune |
 | `create_room` | `rules` (objet partiel opt.) | authentifié, hors room | `room` |
@@ -370,7 +373,7 @@ Aucun succès n'est acquitté par un message générique : la réponse est le sn
 | `password_reset_requested` | — | Réponse générique à `request_password_reset` |
 | `password_reset` | — | Confirmation de `reset_password` |
 | `room` | `room` (objet) | Création, join, leave/kick, update, présence, démarrage, fin de partie |
-| `room_left` | `reason` (`"left"` ou `"kicked"`) | Sortie volontaire ou exclusion |
+| `room_left` | `reason` (`"left"`, `"kicked"` ou `"room_closed"`) | Sortie volontaire, exclusion ou destruction de la room (TTL) |
 | `view` | `seq` (int), `view` (objet) | Après chaque action acceptée, à la connexion/reconnexion dans une partie |
 | `event` | `seq` (int), `event` (objet) | Feedback d'une action acceptée |
 | `error` | `id` opt., `code`, `message`, `details` opt. | Requête invalide ou refusée |
@@ -413,7 +416,6 @@ Aucun succès n'est acquitté par un message générique : la réponse est le sn
       { "id": 1, "username": "bob", "connected": true }
     ],
     "rules": {
-      "challenges_to_win": 2,
       "last_chance_disc": false,
       "double_elimination_first_player": "next_after_challenger"
     }
@@ -438,7 +440,7 @@ Aucun succès n'est acquitté par un message générique : la réponse est le sn
 - **Démarrage :** `start_game` passe la room en `IN_GAME`, crée la partie avec les règles courantes et l'ordre de table des sièges. Le premier joueur est `first_player` s'il est fourni, sinon tiré au hasard par le serveur.
 - **Fin de partie :** quand le moteur atteint `GAME_END`, le serveur envoie les événements et la `view` `GAME_END`, puis repasse la room en `LOBBY` avec les mêmes joueurs, le même hôte et les mêmes règles, et diffuse `room`. Un nouveau `start_game` permet un rematch (nouvelle partie, `seq` de room continuant à croître).
 - **Limites :** 3 à 6 joueurs pour `start_game`. Tous les joueurs assis doivent être connectés pour démarrer (`PLAYERS_DISCONNECTED` sinon). En `IN_GAME`, `join_room`, `leave_room`, `update_room` et `kick_player` sont refusés (`ROOM_IN_GAME`) ; pour quitter une partie, on se déconnecte (délai de grâce puis forfait automatique) ou on envoie `forfeit` (élimination immédiate) ; le joueur reste membre de la room comme éliminé (cf. §6.5 et [spec_session.md](spec_session.md) §4).
-- **Disponibilité :** rooms et parties vivent en mémoire ; un redémarrage du serveur les détruit (les comptes persistent, cf. [spec_persistance.md](spec_persistance.md)). Une room dont plus aucun membre n'est connecté est détruite après un TTL configurable (défaut 30 min, [spec_session.md](spec_session.md) §2.1).
+- **Disponibilité :** rooms et parties vivent en mémoire ; un redémarrage du serveur les détruit (les comptes persistent, cf. [spec_persistance.md](spec_persistance.md)). Une room est détruite après un TTL configurable (défaut 30 min) dès qu'il n'y a plus aucun membre connecté en `LOBBY`, ou plus aucun joueur non éliminé connecté en `IN_GAME` ([spec_session.md](spec_session.md) §2.1).
 
 ### 6.3 Opérations détaillées
 
@@ -455,7 +457,6 @@ Aucun succès n'est acquitté par un message générique : la réponse est le sn
 
 ```json
 {
-  "challenges_to_win": 2,
   "last_chance_disc": false,
   "double_elimination_first_player": "next_after_challenger"
 }
@@ -463,13 +464,14 @@ Aucun succès n'est acquitté par un message générique : la réponse est le sn
 
 | Clé | Type | Défaut | Contraintes |
 |---|---|---|---|
-| `challenges_to_win` | entier | `2` | `>= 1` |
 | `last_chance_disc` | booléen | `false` | — |
-| `double_elimination_first_player` | énum | `"next_after_challenger"` | `"next_after_challenger"` \| `"challenger_designates"` \| `"skull_owner_designates"` |
+| `double_elimination_first_player` | énum | `"next_after_challenger"` | `"next_after_challenger"` (seule valeur acceptée en v1) |
 
 - `create_room` et `update_room` acceptent un objet **partiel** : seules les clés fournies sont modifiées.
 - Clé inconnue, type incorrect ou valeur hors contrainte → `INVALID_RULES`.
 - **En v1, l'élimination par crâne solitaire est toujours active** : `lone_skull_elimination` n'est pas une clé de `RulesConfig` ; toute tentative de la fournir est rejetée (`INVALID_RULES`). Cela garantit la terminaison des parties sans plafond de manches.
+- **Défis remportés** : en v1, `challenges_to_win` n'est pas une clé de `RulesConfig` (toute tentative est rejetée en `INVALID_RULES`) ; il vaut toujours **2**. Le premier défi gagné bascule `mat_flipped` à `true` ; le second défi gagné termine la partie (`challenges_won == 2`). La règle maison `> 2` est retirée.
+- **Double élimination** : en v1, seule la valeur `next_after_challenger` est acceptée pour `double_elimination_first_player` ; les valeurs `challenger_designates` et `skull_owner_designates` sont réservées pour une évolution ultérieure (à spécifier dans `spec_moteur.md` §8.3).
 - La config effective complète est toujours renvoyée dans `room.rules` ; elle est figée dans la partie au moment de `start_game`.
 - Les paramètres de session (délai de grâce, TTL, limites) ne font pas partie de `RulesConfig` ; ils relèvent de [spec_session.md](spec_session.md) §7.
 
@@ -478,7 +480,7 @@ Aucun succès n'est acquitté par un message générique : la réponse est le sn
 - Une déconnexion WebSocket ne modifie **jamais** l'état du moteur. Le siège et la partie sont conservés.
 - En `LOBBY` : le joueur reste membre avec `connected: false` ; s'il était hôte, le rôle d'hôte est transféré (§6.2). Il peut être exclu par l'hôte (`kick_player`).
 - En `IN_GAME` : le joueur reste assis avec `connected: false`. Un **délai de grâce** (défaut 60 s, configurable) démarre ; pendant ce délai la partie attend ses actions. Avant expiration, une reconnexion annule le timer. À l'expiration, le serveur applique le forfait automatique : le joueur est éliminé immédiatement (action moteur `Forfeit`, cf. [spec_session.md](spec_session.md) §3-4). Un joueur non éliminé peut aussi envoyer explicitement `forfeit` à tout moment.
-- Les timers de grâce sont suspendus si aucun joueur non éliminé n'est connecté (partie gelée) ; une room sans aucun membre connecté est détruite après le TTL configurable (défaut 30 min, [spec_session.md](spec_session.md) §2.1 et §3.3).
+- Les timers de grâce sont suspendus si aucun joueur non éliminé n'est connecté (partie gelée) ; le TTL configurable (défaut 30 min) démarre alors en `IN_GAME` (ou dès qu'aucun membre n'est connecté en `LOBBY`) ([spec_session.md](spec_session.md) §2.1 et §3.3). À l'expiration, les spectateurs éliminés encore connectés reçoivent `room_left` (`room_closed`).
 - Reconnexion : le client ouvre une WebSocket, envoie `hello` avec son jeton ; le serveur répond `welcome` (compte), annule le timer de grâce éventuel, diffuse `room` (présence `true`) et, si une partie est en cours, envoie la `view` courante. Le client reconstruit tout depuis ces snapshots.
 - Un joueur forfait reste membre de la room comme éliminé ; s'il est connecté, il continue de recevoir les `view` et `event` et peut suivre la fin de partie.
 - Aucun événement n'est rejoué ; les animations en cours peuvent reprendre à partir de la `view`.
@@ -499,6 +501,7 @@ Aucun succès n'est acquitté par un message générique : la réponse est le sn
     "first_player": 0,
     "expected_actors": [1],
     "winner": null,
+    "end_reason": null,
     "players": [
       { "id": 0, "username": "alice", "eliminated": false, "mat_flipped": false, "challenges_won": 0, "stack_count": 2, "hand_count": 2 },
       { "id": 1, "username": "bob", "eliminated": false, "mat_flipped": false, "challenges_won": 0, "stack_count": 2, "hand_count": 2 },
@@ -534,6 +537,7 @@ Aucun succès n'est acquitté par un message générique : la réponse est le sn
 | `first_player` | player_id | Premier joueur de la manche courante. |
 | `expected_actors` | player_id[] | Joueurs dont le moteur attend une action maintenant. Peut être vide (`GAME_END`), contenir plusieurs joueurs (`ROUND_PREP`), ou contenir un joueur éliminé (`DESIGNATE_FIRST_PLAYER`). C'est la **seule** source de vérité pour « à qui de jouer ». |
 | `winner` | player_id \| null | Renseigné uniquement en `GAME_END`. |
+| `end_reason` | `"challenges_won"` \| `"last_survivor"` \| null | Renseigné uniquement en `GAME_END` ; miroir de `GameEnded.reason` (utile en resync, les événements n'étant pas rejoués). |
 | `players` | objet[] | Infos publiques de chaque joueur, triées par `id` croissant. |
 | `table` | objet | État public du centre de table (§7.4). |
 | `self` | objet | Infos propres au destinataire de la vue (§7.5). |
@@ -548,7 +552,7 @@ Chaque entrée de `players` :
 | `username` | string | public | Pseudo du compte. |
 | `eliminated` | bool | public | Joueur éliminé. |
 | `mat_flipped` | bool | public | Tapis côté Fleur (au moins 1 défi remporté). |
-| `challenges_won` | int | public | Défis remportés (cohérent avec `mat_flipped` en règles standard ; nécessaire si `challenges_to_win > 2`). |
+| `challenges_won` | int | public | Défis remportés (0, 1 ou 2) ; `mat_flipped` vaut `true` dès le premier défi gagné ; victoire à 2. |
 | `stack_count` | int | public | Nombre de disques actuellement sur le tapis, **faces visibles et cachées comprises**. |
 | `hand_count` | int | public | Nombre de disques possédés **hors tapis** (main, ou tas rassemblé pendant `PENALTY`). Public par décision (§8.5 de `spec_moteur.md`). |
 
@@ -658,11 +662,11 @@ Chaque entrée est un objet `{ "action": "<NomAction>", "args": { ... } }` où `
 | `PENALTY` (crâne propre) | Le Challenger (1 seul) | `ChooseDiscToDiscard` (`disc.enum` = types du tas rassemblé) | `penalty` (`chooser` = Challenger) |
 | `LAST_CHANCE_OFFER` | Le Challenger menacé (1 seul) | `TakeLastChance` et `RefuseLastChance` | `last_chance.status = "available"` |
 | `DESIGNATE_FIRST_PLAYER` | Le Challenger éliminé (1 seul) | `DesignateFirstPlayer` (`player.enum` = non éliminés) | `penalty` = null |
-| `GAME_END` | `[]` | `[]` pour tous | `winner` renseigné |
+| `GAME_END` | `[]` | `[]` pour tous | `winner` et `end_reason` renseignés |
 
 ### 7.9 Exemples par état
 
-> Les extraits ci-dessous ne montrent que les champs utiles à l'état décrit ; la structure complète de référence est celle de §7.1.
+> Chaque exemple ci-dessous est un message `view` complet et valide, conforme à la structure de §7.1.
 
 **`ROUND_PREP` (joueur 1, avant sa pose) :**
 
@@ -676,6 +680,7 @@ Chaque entrée est un objet `{ "action": "<NomAction>", "args": { ... } }` où `
     "first_player": 0,
     "expected_actors": [0, 1, 2],
     "winner": null,
+    "end_reason": null,
     "players": [
       { "id": 0, "username": "alice", "eliminated": false, "mat_flipped": false, "challenges_won": 0, "stack_count": 0, "hand_count": 4 },
       { "id": 1, "username": "bob", "eliminated": false, "mat_flipped": false, "challenges_won": 0, "stack_count": 0, "hand_count": 4 },
@@ -704,16 +709,39 @@ Chaque entrée est un objet `{ "action": "<NomAction>", "args": { ... } }` où `
 **`PLACE_OR_CHALLENGE` (joueur 0, main non vide) :**
 
 ```json
-"state": "PLACE_OR_CHALLENGE",
-"expected_actors": [0],
-"table": { "total_discs_on_mats": 3, "challenger": null, "target": null, "revealed": [], "bidding": null, "penalty": null, "last_chance": { "enabled": false, "status": "disabled", "holder": null } },
-"self": {
-  "player_id": 0,
-  "hand": ["flower", "skull"],
-  "legal_actions": [
-    { "action": "PlaceDisc", "args": { "disc": { "enum": ["flower", "skull"] } } },
-    { "action": "StartChallenge", "args": { "n": { "min": 1, "max": 3 } } }
-  ]
+{
+  "type": "view",
+  "seq": 4,
+  "view": {
+    "state": "PLACE_OR_CHALLENGE",
+    "round_number": 1,
+    "first_player": 0,
+    "expected_actors": [0],
+    "winner": null,
+    "end_reason": null,
+    "players": [
+      { "id": 0, "username": "alice", "eliminated": false, "mat_flipped": false, "challenges_won": 0, "stack_count": 1, "hand_count": 3 },
+      { "id": 1, "username": "bob", "eliminated": false, "mat_flipped": false, "challenges_won": 0, "stack_count": 1, "hand_count": 3 },
+      { "id": 2, "username": "carol", "eliminated": false, "mat_flipped": false, "challenges_won": 0, "stack_count": 1, "hand_count": 3 }
+    ],
+    "table": {
+      "total_discs_on_mats": 3,
+      "challenger": null,
+      "target": null,
+      "revealed": [],
+      "bidding": null,
+      "penalty": null,
+      "last_chance": { "enabled": false, "status": "disabled", "holder": null }
+    },
+    "self": {
+      "player_id": 0,
+      "hand": ["flower", "flower", "skull"],
+      "legal_actions": [
+        { "action": "PlaceDisc", "args": { "disc": { "enum": ["flower", "skull"] } } },
+        { "action": "StartChallenge", "args": { "n": { "min": 1, "max": 3 } } }
+      ]
+    }
+  }
 }
 ```
 
@@ -722,137 +750,207 @@ Si la main est vide, seule `StartChallenge` est proposée.
 **`REVEAL_OTHERS` (Challenger 1, cible 4, deux fleurs propres déjà retournées) :**
 
 ```json
-"state": "REVEAL_OTHERS",
-"expected_actors": [1],
-"table": {
-  "total_discs_on_mats": 5,
-  "challenger": 1,
-  "target": 4,
-  "revealed": [
-    { "player": 1, "disc": "flower" },
-    { "player": 1, "disc": "flower" }
-  ],
-  "bidding": null,
-  "penalty": null,
-  "last_chance": { "enabled": false, "status": "disabled", "holder": null }
-},
-"self": {
-  "player_id": 1,
-  "hand": ["flower", "skull"],
-  "legal_actions": [
-    { "action": "RevealOpponentDisc", "args": { "target": { "enum": [0, 2] } } }
-  ]
+{
+  "type": "view",
+  "seq": 9,
+  "view": {
+    "state": "REVEAL_OTHERS",
+    "round_number": 1,
+    "first_player": 0,
+    "expected_actors": [1],
+    "winner": null,
+    "end_reason": null,
+    "players": [
+      { "id": 0, "username": "alice", "eliminated": false, "mat_flipped": false, "challenges_won": 0, "stack_count": 2, "hand_count": 2 },
+      { "id": 1, "username": "bob", "eliminated": false, "mat_flipped": false, "challenges_won": 0, "stack_count": 2, "hand_count": 2 },
+      { "id": 2, "username": "carol", "eliminated": false, "mat_flipped": false, "challenges_won": 0, "stack_count": 1, "hand_count": 3 }
+    ],
+    "table": {
+      "total_discs_on_mats": 5,
+      "challenger": 1,
+      "target": 4,
+      "revealed": [
+        { "player": 1, "disc": "flower" },
+        { "player": 1, "disc": "flower" }
+      ],
+      "bidding": null,
+      "penalty": null,
+      "last_chance": { "enabled": false, "status": "disabled", "holder": null }
+    },
+    "self": {
+      "player_id": 1,
+      "hand": ["flower", "skull"],
+      "legal_actions": [
+        { "action": "RevealOpponentDisc", "args": { "target": { "enum": [0, 2] } } }
+      ]
+    }
+  }
 }
 ```
 
 **`PENALTY` — crâne adverse (le propriétaire 2 choisit parmi 4 disques étalés du Challenger 1) :**
 
 ```json
-"state": "PENALTY",
-"expected_actors": [2],
-"players": [
-  { "id": 0, "username": "alice", "eliminated": false, "mat_flipped": false, "challenges_won": 0, "stack_count": 2, "hand_count": 1 },
-  { "id": 1, "username": "bob", "eliminated": false, "mat_flipped": false, "challenges_won": 0, "stack_count": 0, "hand_count": 4 },
-  { "id": 2, "username": "carol", "eliminated": false, "mat_flipped": false, "challenges_won": 0, "stack_count": 1, "hand_count": 3 }
-],
-"table": {
-  "total_discs_on_mats": 3,
-  "challenger": 1,
-  "target": 4,
-  "revealed": [
-    { "player": 1, "disc": "flower" },
-    { "player": 1, "disc": "flower" },
-    { "player": 2, "disc": "skull" }
-  ],
-  "bidding": null,
-  "penalty": { "skull_owner": 2, "chooser": 2, "spread_count": 4 },
-  "last_chance": { "enabled": false, "status": "disabled", "holder": null }
-},
-"self": {
-  "player_id": 2,
-  "hand": ["flower", "flower", "skull"],
-  "legal_actions": [
-    { "action": "PickDiscToDiscard", "args": { "index": { "min": 0, "max": 3 } } }
-  ]
+{
+  "type": "view",
+  "seq": 12,
+  "view": {
+    "state": "PENALTY",
+    "round_number": 1,
+    "first_player": 0,
+    "expected_actors": [2],
+    "winner": null,
+    "end_reason": null,
+    "players": [
+      { "id": 0, "username": "alice", "eliminated": false, "mat_flipped": false, "challenges_won": 0, "stack_count": 2, "hand_count": 1 },
+      { "id": 1, "username": "bob", "eliminated": false, "mat_flipped": false, "challenges_won": 0, "stack_count": 0, "hand_count": 4 },
+      { "id": 2, "username": "carol", "eliminated": false, "mat_flipped": false, "challenges_won": 0, "stack_count": 1, "hand_count": 3 }
+    ],
+    "table": {
+      "total_discs_on_mats": 3,
+      "challenger": 1,
+      "target": 4,
+      "revealed": [
+        { "player": 1, "disc": "flower" },
+        { "player": 1, "disc": "flower" },
+        { "player": 2, "disc": "skull" }
+      ],
+      "bidding": null,
+      "penalty": { "skull_owner": 2, "chooser": 2, "spread_count": 4 },
+      "last_chance": { "enabled": false, "status": "disabled", "holder": null }
+    },
+    "self": {
+      "player_id": 2,
+      "hand": ["flower", "flower", "skull"],
+      "legal_actions": [
+        { "action": "PickDiscToDiscard", "args": { "index": { "min": 0, "max": 3 } } }
+      ]
+    }
+  }
 }
 ```
 
 **`PENALTY` — crâne propre (le Challenger 1 choisit en connaissance de cause) :**
 
 ```json
-"state": "PENALTY",
-"expected_actors": [1],
-"table": {
-  "total_discs_on_mats": 3,
-  "challenger": 1,
-  "target": 3,
-  "revealed": [
-    { "player": 1, "disc": "flower" },
-    { "player": 1, "disc": "skull" }
-  ],
-  "bidding": null,
-  "penalty": { "skull_owner": 1, "chooser": 1, "spread_count": 3 },
-  "last_chance": { "enabled": false, "status": "disabled", "holder": null }
-},
-"self": {
-  "player_id": 1,
-  "hand": ["flower", "flower", "skull"],
-  "legal_actions": [
-    { "action": "ChooseDiscToDiscard", "args": { "disc": { "enum": ["flower", "skull"] } } }
-  ]
+{
+  "type": "view",
+  "seq": 13,
+  "view": {
+    "state": "PENALTY",
+    "round_number": 1,
+    "first_player": 0,
+    "expected_actors": [1],
+    "winner": null,
+    "end_reason": null,
+    "players": [
+      { "id": 0, "username": "alice", "eliminated": false, "mat_flipped": false, "challenges_won": 0, "stack_count": 1, "hand_count": 3 },
+      { "id": 1, "username": "bob", "eliminated": false, "mat_flipped": false, "challenges_won": 0, "stack_count": 0, "hand_count": 3 },
+      { "id": 2, "username": "carol", "eliminated": false, "mat_flipped": false, "challenges_won": 0, "stack_count": 2, "hand_count": 2 }
+    ],
+    "table": {
+      "total_discs_on_mats": 3,
+      "challenger": 1,
+      "target": 3,
+      "revealed": [
+        { "player": 1, "disc": "flower" },
+        { "player": 1, "disc": "skull" }
+      ],
+      "bidding": null,
+      "penalty": { "skull_owner": 1, "chooser": 1, "spread_count": 3 },
+      "last_chance": { "enabled": false, "status": "disabled", "holder": null }
+    },
+    "self": {
+      "player_id": 1,
+      "hand": ["flower", "flower", "skull"],
+      "legal_actions": [
+        { "action": "ChooseDiscToDiscard", "args": { "disc": { "enum": ["flower", "skull"] } } }
+      ]
+    }
+  }
 }
 ```
 
 **`LAST_CHANCE_OFFER` (Challenger 1 à zéro disque, disque disponible) :**
 
 ```json
-"state": "LAST_CHANCE_OFFER",
-"expected_actors": [1],
-"table": {
-  "total_discs_on_mats": 2,
-  "challenger": 1,
-  "target": 3,
-  "revealed": [
-    { "player": 1, "disc": "flower" },
-    { "player": 2, "disc": "skull" }
-  ],
-  "bidding": null,
-  "penalty": null,
-  "last_chance": { "enabled": true, "status": "available", "holder": null }
-},
-"self": {
-  "player_id": 1,
-  "hand": [],
-  "legal_actions": [
-    { "action": "TakeLastChance", "args": {} },
-    { "action": "RefuseLastChance", "args": {} }
-  ]
+{
+  "type": "view",
+  "seq": 15,
+  "view": {
+    "state": "LAST_CHANCE_OFFER",
+    "round_number": 1,
+    "first_player": 0,
+    "expected_actors": [1],
+    "winner": null,
+    "end_reason": null,
+    "players": [
+      { "id": 0, "username": "alice", "eliminated": false, "mat_flipped": false, "challenges_won": 0, "stack_count": 1, "hand_count": 3 },
+      { "id": 1, "username": "bob", "eliminated": false, "mat_flipped": false, "challenges_won": 0, "stack_count": 0, "hand_count": 0 },
+      { "id": 2, "username": "carol", "eliminated": false, "mat_flipped": false, "challenges_won": 0, "stack_count": 1, "hand_count": 3 }
+    ],
+    "table": {
+      "total_discs_on_mats": 2,
+      "challenger": 1,
+      "target": 3,
+      "revealed": [
+        { "player": 1, "disc": "flower" },
+        { "player": 2, "disc": "skull" }
+      ],
+      "bidding": null,
+      "penalty": null,
+      "last_chance": { "enabled": true, "status": "available", "holder": null }
+    },
+    "self": {
+      "player_id": 1,
+      "hand": [],
+      "legal_actions": [
+        { "action": "TakeLastChance", "args": {} },
+        { "action": "RefuseLastChance", "args": {} }
+      ]
+    }
+  }
 }
 ```
 
 **`DESIGNATE_FIRST_PLAYER` (Challenger 1 éliminé sur son propre crâne) :**
 
 ```json
-"state": "DESIGNATE_FIRST_PLAYER",
-"expected_actors": [1],
-"table": {
-  "total_discs_on_mats": 3,
-  "challenger": 1,
-  "target": 2,
-  "revealed": [
-    { "player": 1, "disc": "flower" },
-    { "player": 1, "disc": "skull" }
-  ],
-  "bidding": null,
-  "penalty": null,
-  "last_chance": { "enabled": false, "status": "disabled", "holder": null }
-},
-"self": {
-  "player_id": 1,
-  "hand": [],
-  "legal_actions": [
-    { "action": "DesignateFirstPlayer", "args": { "player": { "enum": [0, 2] } } }
-  ]
+{
+  "type": "view",
+  "seq": 17,
+  "view": {
+    "state": "DESIGNATE_FIRST_PLAYER",
+    "round_number": 1,
+    "first_player": 0,
+    "expected_actors": [1],
+    "winner": null,
+    "end_reason": null,
+    "players": [
+      { "id": 0, "username": "alice", "eliminated": false, "mat_flipped": false, "challenges_won": 0, "stack_count": 1, "hand_count": 3 },
+      { "id": 1, "username": "bob", "eliminated": true, "mat_flipped": false, "challenges_won": 0, "stack_count": 0, "hand_count": 0 },
+      { "id": 2, "username": "carol", "eliminated": false, "mat_flipped": false, "challenges_won": 0, "stack_count": 2, "hand_count": 2 }
+    ],
+    "table": {
+      "total_discs_on_mats": 3,
+      "challenger": 1,
+      "target": 2,
+      "revealed": [
+        { "player": 1, "disc": "flower" },
+        { "player": 1, "disc": "skull" }
+      ],
+      "bidding": null,
+      "penalty": null,
+      "last_chance": { "enabled": false, "status": "disabled", "holder": null }
+    },
+    "self": {
+      "player_id": 1,
+      "hand": [],
+      "legal_actions": [
+        { "action": "DesignateFirstPlayer", "args": { "player": { "enum": [0, 2] } } }
+      ]
+    }
+  }
 }
 ```
 
@@ -868,6 +966,7 @@ Si la main est vide, seule `StartChallenge` est proposée.
     "first_player": 1,
     "expected_actors": [],
     "winner": 1,
+    "end_reason": "challenges_won",
     "players": [
       { "id": 0, "username": "alice", "eliminated": true, "mat_flipped": false, "challenges_won": 0, "stack_count": 0, "hand_count": 0 },
       { "id": 1, "username": "bob", "eliminated": false, "mat_flipped": true, "challenges_won": 2, "stack_count": 0, "hand_count": 2 },

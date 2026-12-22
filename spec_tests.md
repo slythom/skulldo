@@ -1,6 +1,6 @@
 # Spec — Tests skulldo
 
-> **Statut :** draft v1 — décisions figées, aucune implémentation n'existe encore.
+> **Statut :** draft v1 — décisions v1 actées, aucune implémentation n'existe encore ; points ouverts listés dans les specs.
 > **Périmètre :** stratégie, outillage, organisation, cas de tests et qualité pour toutes les couches serveur/moteur/protocole/session/persistance.
 > **Références :** [spec_archi.md](spec_archi.md) · [spec_moteur.md](spec_moteur.md) · [spec_protocole.md](spec_protocole.md) · [spec_session.md](spec_session.md) · [spec_persistance.md](spec_persistance.md)
 
@@ -76,8 +76,12 @@ internal/
   view/
     view_test.go            # filtrage par joueur, visibilité public/privé
     leak_test.go            # aucune fuite d'information cachée
+  lobby/
+    lobby_test.go           # create/join/leave/kick, hôte, codes de room
+    rules_test.go           # RulesConfig, fusion partielle, validation
+    start_test.go           # conditions de start_game, joueurs connectés
   session/
-    room_test.go            # cycle de vie, lobby, hôte, TTL
+    room_test.go            # cycle de partie, GAME_END → LOBBY, rematch, TTL
     grace_test.go           # grâce, forfait, suspension des timers
     concurrency_test.go     # sérialisation, seq, race
     shutdown_test.go        # arrêt propre
@@ -150,7 +154,7 @@ type Clock interface {
 
 - `TestEngine_InvariantsHold`: génère une partie (3 à 6 joueurs, `RulesConfig` valide), puis une séquence d'actions (légales et illégales, y compris `Forfeit`) ; après chaque étape, vérifie les 11 invariants §7 et l'absence de panique.
 - `TestEngine_IllegalActionDoesNotMutate`: une action rejetée laisse l'état strictement identique (copie profonde ou sérialisation avant/après).
-- `TestEngine_Terminates`: toute partie générée atteint `GAME_END` en un nombre borné d'actions (borne de sécurité élevée, par ex. 10 000) ; la terminaison repose sur la règle du crâne solitaire toujours active.
+- `TestEngine_Terminates`: le générateur n'émet que des actions **légales** (ou le compteur ne compte que les actions **acceptées**) ; toute partie atteint `GAME_END` en un nombre borné d'actions acceptées (borne de sécurité élevée, par ex. 10 000) ; la terminaison repose sur la règle du crâne solitaire toujours active.
 - `TestEngine_EventsSequence`: pour chaque action acceptée, les événements émis sont ordonnés et cohérents avec l'état résultant.
 - Tests *stateful* `rapid` pour la machine à états : générer un modèle abstrait (compteurs, joueurs, tours) et comparer le moteur réel au modèle après chaque action.
 
@@ -189,10 +193,19 @@ type Clock interface {
 - Ordre de validation d'une action (auth → partie → état → acteur → args) vérifié par des cas où plusieurs erreurs sont possibles.
 - Après une erreur d'action, la `view` courante (même `seq`) est bien renvoyée, sans événement ni consommation de `seq`.
 
-### 4.3 Session (`internal/session`)
+### 4.3 Lobby (`internal/lobby`)
 
-- **Cycle de room** : création, join, leave, kick, transfert d'hôte, renumérotation des `id`, démarrage, `GAME_END` → `LOBBY`, rematch, destruction.
-- **TTL** : démarre quand plus aucun membre n'est connecté ; annulé à la reconnexion ; expiration détruit la room ; dernier départ explicite en `LOBBY` détruit immédiatement.
+- **Création / codes** : génération de code à 6 caractères (alphabet sans caractères ambigus), unicité, collision → nouvelle tentative, `max_rooms` → `SERVER_BUSY`.
+- **Join / leave / kick** : code insensible à la casse, `ROOM_NOT_FOUND`, `ROOM_FULL`, `ROOM_IN_GAME`, `ALREADY_IN_ROOM`, `NOT_IN_ROOM`, `NOT_HOST` ; renumérotation contiguë des `id` en `LOBBY` ; dernier départ explicite → destruction immédiate ; transfert d'hôte (préférence pour un joueur connecté).
+- **Règles (`RulesConfig`)** : fusion partielle avec les défauts, clés inconnues (`lone_skull_elimination`, `challenges_to_win`) rejetées (`INVALID_RULES`), `double_elimination_first_player` limité à `next_after_challenger`, validation des types/valeurs, config figée au `start_game`, `update_room` réservé à l'hôte en `LOBBY`.
+- **Démarrage** : hôte uniquement, 3 à 6 joueurs, tous connectés (`NOT_ENOUGH_PLAYERS`, `PLAYERS_DISCONNECTED`), `first_player` optionnel membre de la room (`INVALID_ARGS`).
+- **Présence** : mise à jour de `connected` et diffusion `room` ; un joueur qui se déconnecte en `LOBBY` reste membre, l'hôte est transféré si nécessaire.
+- **Sérialisation** : toutes ces opérations passent par l'acteur de room ; aucune course avec le démarrage de partie.
+
+### 4.4 Session (`internal/session`)
+
+- **Cycle de partie** : `start_game` → `IN_GAME`, `GAME_END` → `LOBBY` (rematch), destruction de room, arrêt propre ; la partie est orchestrée par l'acteur de room.
+- **TTL** : en `IN_GAME`, démarre dès qu'aucun joueur **non éliminé** n'est connecté (même avec des spectateurs éliminés connectés) ; en `LOBBY`, dès qu'aucun membre n'est connecté ; annulé à la reconnexion pertinente ; expiration détruit la room et envoie `room_left` (`room_closed`) aux spectateurs éventuellement connectés.
 - **Grâce et forfait** :
   - déconnexion en `IN_GAME` → timer ; reconnexion avant expiration → annulation ; expiration → `Forfeit` ;
   - timers suspendus si aucun joueur non éliminé connecté ; reprise avec le **temps restant conservé** ;
@@ -200,12 +213,13 @@ type Clock interface {
   - acteur attendu déjà éliminé → action par défaut (`DesignateFirstPlayer` suivant / `PickDiscToDiscard(0)`) ;
   - `forfeit` explicite, `ALREADY_ELIMINATED`, `NOT_IN_GAME`, `GAME_OVER` ;
   - joueur forfait reste membre éliminé et continue de recevoir les vues.
+- **Révocation** : `reset_password` ferme les WebSockets actives du compte (`4003`), sans fermer la connexion de reset ; en partie, cela déclenche le flux de déconnexion/grâce.
 - **Concurrence** : actions simultanées de plusieurs clients sérialisées par l'acteur de room ; `seq` strictement croissant ; une seule vue/événement par transition ; aucun accès concurrent au moteur ; tests exécutés avec `-race`.
 - **Arrêt propre** : fermeture `1001`, drain borné, annulation des timers, destruction des rooms.
 - **Limites** : `max_rooms` → `SERVER_BUSY`, rate limiting → `RATE_LIMITED`, taille max, heartbeat.
-- **Reconnexion** : `welcome` + `room` + `view`, sans rejeu d'événements ; `4002` sur session remplacée.
+- **Reconnexion** : `welcome` + `room` + `view`, sans rejeu d'événements ; `4002` sur session remplacée, `4003` sur session révoquée.
 
-### 4.4 Persistance et email (`internal/store`, `internal/mail`)
+### 4.5 Persistance et email (`internal/store`, `internal/mail`)
 
 - **Base réelle** : chaque test crée une base SQLite dans `t.TempDir()`, applique les migrations et la ferme en `t.Cleanup`.
 - **Migrations** : application dans l'ordre, idempotence (relancer ne réapplique pas), échec → rollback et erreur.
@@ -214,14 +228,14 @@ type Clock interface {
 - **Réinitialisation** :
   - `request_password_reset` : réponse générique identique pour email connu/inconnu (pas d'énumération) ; email envoyé au faux SMTP uniquement si le compte existe ; nouveau jeton révoque les précédents ;
   - jeton valable 1 h (horloge injectée), usage unique, `INVALID_RESET_TOKEN` sinon ;
-  - `reset_password` : mot de passe mis à jour, toutes les sessions révoquées, aucun login automatique ;
+  - `reset_password` : mot de passe mis à jour, toutes les sessions révoquées, connexions WebSocket actives du compte fermées avec `4003` (la connexion de reset reste ouverte), aucun login automatique ;
   - échec SMTP : réponse générique, erreur loguée, pas de crash.
 - **Concurrence** : deux inscriptions simultanées sur le même pseudo/email → un seul succès ; deux utilisations simultanées du même jeton de reset → une seule réussit (transaction).
 - **Persistance au redémarrage** : rouvrir le fichier SQLite et vérifier que comptes et jetons valides sont toujours utilisables.
 - **SMTP** : le faux serveur capture sujet/corps/destinataire ; vérifier qu'aucun mot de passe n'apparaît dans l'email ; TLS/STARTTLS testé avec un serveur local de test (ou test unitaire de configuration).
 - **Sécurité SQL** : requêtes paramétrées (test avec pseudo/email contenant des caractères SQL).
 
-### 4.5 Bout en bout (`internal/server`)
+### 4.6 Bout en bout (`internal/server`)
 
 Serveur réel (`httptest.NewServer`) + base SQLite temporaire + faux SMTP + horloge/RNG injectés + vrais clients WebSocket.
 
@@ -229,7 +243,7 @@ Scénarios minimaux :
 
 1. `register` → `session` → reconnexion `hello` avec jeton → `welcome` authentifié.
 2. `login` par pseudo et par email ; mauvais mot de passe → `INVALID_CREDENTIALS`.
-3. Réinitialisation complète : `request_password_reset` → email capturé → `reset_password` → ancien jeton refusé → `login` avec le nouveau mot de passe.
+3. Réinitialisation complète : `request_password_reset` → email capturé → `reset_password` → ancien jeton refusé, WebSocket active du compte fermée `4003`, connexion de reset toujours ouverte → `login` avec le nouveau mot de passe.
 4. Créer une room, rejoindre à 3, `start_game`, jouer une manche complète jusqu'à `GAME_END`, rematch.
 5. Reconnexion en cours de partie : réception `room` + `view` courante, aucun événement rejoué.
 6. Déconnexion puis expiration de la grâce : `PlayerEliminated` (`forfeit`), suite de la partie, joueur toujours membre.
@@ -273,7 +287,6 @@ Chaque ligne de ce tableau doit rester vraie à mesure que la spec évolue : ajo
   "seed": 42,
   "players": ["alice", "bob", "carol"],
   "rules": {
-    "challenges_to_win": 2,
     "last_chance_disc": false,
     "double_elimination_first_player": "next_after_challenger"
   },
@@ -299,6 +312,7 @@ Chaque ligne de ce tableau doit rester vraie à mesure que la spec évolue : ajo
 |---|---|---|
 | Moteur | `internal/engine` | **≥ 95 %** + les 11 invariants couverts par des tests dédiés |
 | Protocole / vues | `internal/protocol`, `internal/view` | **≥ 85 %** |
+| Lobby | `internal/lobby` | **≥ 85 %** |
 | Session | `internal/session` | **≥ 85 %** |
 | Persistance / email | `internal/store`, `internal/mail` | **≥ 85 %** |
 
@@ -317,6 +331,7 @@ go test ./... -race -count=1
 go test ./internal/engine/...    -coverprofile=cover-engine.out
 go test ./internal/protocol/...  -coverprofile=cover-protocol.out
 go test ./internal/view/...      -coverprofile=cover-view.out
+go test ./internal/lobby/...     -coverprofile=cover-lobby.out
 go test ./internal/session/...   -coverprofile=cover-session.out
 go test ./internal/store/...     -coverprofile=cover-store.out
 go test ./internal/mail/...      -coverprofile=cover-mail.out
@@ -328,7 +343,7 @@ go test ./internal/protocol -run=^$ -fuzz=FuzzProtocolDecode     -fuzztime=10s
 - Les seuils de couverture sont vérifiés par un petit script CI (`go tool cover -func`) qui échoue si une couche passe sous son seuil.
 - `-race` est obligatoire sur tous les tests.
 - Un échec de fuzzing est bloquant ; le corpus minimal est conservé dans `testdata/fuzz/`.
-- En nightly : campagnes de fuzzing plus longues (minutes) et tests `-count=10` sur session/persistance.
+- En nightly : campagnes de fuzzing plus longues (minutes) et tests `-count=10` sur lobby/session/persistance.
 
 ### 7.3 Definition of Done
 
@@ -359,6 +374,7 @@ go test ./internal/protocol -run=^$ -fuzz=FuzzProtocolDecode     -fuzztime=10s
 ## 9. Hors périmètre et points ouverts
 
 - **Tests du client Godot** (scènes, animations, UI) : stratégie GUT couverte par [spec_client_godot.md](spec_client_godot.md) §8.
+- **Tests détaillés de lobby** : couverts par §4.3 ; le paquet `lobby` reste distinct de `session` (cf. `spec_archi.md` §3).
 - **Benchmarks de performance et profils** : à ajouter quand le serveur sera implémenté (packages `bench_test.go`, `go test -bench`).
 - **Tests de charge / stress multi-clients** : hors v1, à définir avec `ops`.
 - **Tests de sécurité offensifs / pentest** : hors v1 ; `govulncheck` et analyse statique restent en CI.

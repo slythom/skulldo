@@ -1,6 +1,6 @@
 # Spec — Machine à états du moteur Skull
 
-> **Statut :** draft v1 — aucune implémentation n'existe encore.
+> **Statut :** draft v1 — décisions v1 actées, aucune implémentation n'existe encore ; points ouverts listés dans les specs.
 > **Périmètre :** la machine à états du jeu uniquement. Pas de réseau, pas de protocole, pas de lobby, pas d'UI. Ces sujets sont couverts par [spec_protocole.md](spec_protocole.md) et les specs dédiées.
 > **Référence règles :** [regles_skull.md](regles_skull.md)
 > **Référence protocole :** [spec_protocole.md](spec_protocole.md)
@@ -49,10 +49,10 @@ Configuration initiale connue :
 
 | Clé | Défaut officiel | Rôle |
 |---|---|---|
-| `challenges_to_win` | 2 | Nombre de défis réussis pour gagner |
+| `challenges_to_win` *(retiré de `RulesConfig` en v1)* | 2 | Toujours 2 en v1 (1 défi = `mat_flipped`, 2 défis = victoire) ; la règle maison `> 2` est retirée |
 | `last_chance_disc` | false | Variante officielle *Dernière chance* |
 | `lone_skull_elimination` *(retiré de `RulesConfig` en v1)* | true | Élimination du joueur dont le crâne solitaire est retourné ; toujours active en v1, non configurable ([spec_protocole.md](spec_protocole.md) §6.4) |
-| `double_elimination_first_player` | *(trou de règle, cf. §8.3)* | Qui devient premier joueur si Challenger et propriétaire du crâne sont éliminés simultanément |
+| `double_elimination_first_player` | `"next_after_challenger"` (défaut, seule valeur v1, cf. §8.3) | Qui devient premier joueur si Challenger et propriétaire du crâne sont éliminés simultanément |
 
 ### 1.4 Information cachée
 
@@ -78,15 +78,15 @@ Player
 ├── stack : Disc[]                   (pile ordonnée ; sommet = dernier posé)
 │                                    (nature et ordre secrets ; seul len(stack) est public)
 ├── mat_flipped : bool               (true = 1 défi déjà remporté — public)
-├── challenges_won : int             (dérivé de mat_flipped en règles standard,
-│                                     mais nécessaire si challenges_to_win > 2) [EXT]
+├── challenges_won : int             (nombre de défis remportés, 0..2 ;
+│                                     cohérent avec mat_flipped)
 ├── has_last_chance : bool           (variante)
 └── eliminated : bool                (public)
 
 Disc : Flower | Skull | LastChance   (LastChance = variante, compte comme Flower)
 ```
 
-**Invariant élimination :** un joueur est éliminé si et seulement si `len(hand) + len(stack) == 0` **ou** si la règle du crâne solitaire s'applique (§5.5). Un joueur éliminé ne reçoit plus jamais la main, ne pose plus, n'enchérit plus ; ses disques sont retirés du jeu.
+**Invariant élimination :** un joueur est éliminé si et seulement si `len(hand) + len(stack) == 0` **ou** si la règle du crâne solitaire s'applique (§5.4). Un joueur éliminé ne reçoit plus jamais la main, ne pose plus, n'enchérit plus ; ses disques sont retirés du jeu.
 
 **Invariant participation :** chaque joueur non éliminé commence chaque manche avec au moins 1 disque (sinon il aurait déjà été éliminé).
 
@@ -221,7 +221,7 @@ Après la défausse :
   - Sinon → élimination effective, puis :
     - crâne adverse → premier joueur suivant = **propriétaire du crâne** → `ROUND_END` ;
     - crâne propre → → `DESIGNATE_FIRST_PLAYER`.
-  - **Attention (cf. §5.5) :** si le crâne retourné était le **crâne solitaire** d'un adversaire, cet adversaire est lui aussi éliminé — indépendamment de la défausse. Voir le trou de règle §8.3 si les deux éliminations coïncident.
+  - **Attention (cf. §5.4) :** si le crâne retourné était le **crâne solitaire** d'un adversaire, cet adversaire est lui aussi éliminé — indépendamment de la défausse. Voir le trou de règle §8.3 si les deux éliminations coïncident.
 
 #### 4.7d. Cas limite : pile ou main vide au moment de la défausse ?
 
@@ -234,10 +234,10 @@ Impossible : pour retourner un crâne, il faut des disques en jeu, et le Challen
 - **Actions légales :**
   - `TakeLastChance()` → il repart avec exactement 1 disque *Dernière chance* en main (compte comme une Fleur à tous égards). Le disque est marqué `in_use` et ne pourra plus jamais être repris par personne d'autre.
   - `RefuseLastChance()` → élimination normale (le disque reste disponible au centre !).
-- **Si le détenteur perd ensuite ce disque** lors d'une future pénalité : il est éliminé et le disque est retiré du jeu (`consumed`).
-- **Questions de règle maison à trancher** (les règles officielles ne précisent pas) :
-  - le refus est-il réellement autorisé ? (lecture stricte : « il peut s'emparer » → oui, c'est un choix) ;
-  - le disque *Dernière chance* posé sur le tapis et jamais retourné en fin de manche revient-il en main normalement ? (logique : oui, c'est une Fleur comme les autres).
+- **Si le détenteur perd ce disque** lors d'une future pénalité : le disque est retiré du jeu (`consumed`) ; si c'était son dernier disque, il est éliminé, sinon il continue avec ses autres disques.
+- **Précisions (tranchées v1) :**
+  - le refus est autorisé : `RefuseLastChance()` est une action légale, le disque reste disponible au centre ;
+  - le disque *Dernière chance* posé sur le tapis et jamais retourné en fin de manche revient en main normalement (c'est une Fleur comme les autres).
 
 ### 4.9 `DESIGNATE_FIRST_PLAYER`
 
@@ -251,11 +251,11 @@ Impossible : pour retourner un crâne, il faut des disques en jeu, et le Challen
 État transitoire (aucun acteur attendu, résolution immédiate par le moteur) :
 
 1. **Récupération :** chaque joueur non éliminé reprend tous ses disques en main. **Aucun disque non retourné n'est révélé** — le moteur ne doit pas émettre d'événement dévoilant leur nature.
-2. **Vérification crâne solitaire (§5.5)** si pas déjà traitée.
+2. **Vérification crâne solitaire (§5.4)** si pas déjà traitée.
 3. **Vérifications de victoire, dans l'ordre :**
-   - si succès et `challenges_won(challenger) == challenges_to_win` → `GAME_END`, winner = Challenger ;
+   - si succès et `challenges_won(challenger) == 2` → `GAME_END`, winner = Challenger ;
    - si un seul joueur non éliminé reste → `GAME_END`, winner = ce joueur.
-4. **Sinon :** fixation du premier joueur suivant selon la table §5.4, `round_number += 1`, → `ROUND_PREP`.
+4. **Sinon :** fixation du premier joueur suivant selon la table §5.1, `round_number += 1`, → `ROUND_PREP`.
 
 ### 4.11 `GAME_END`
 
@@ -298,16 +298,17 @@ Action hors flux normal, disponible dans tout état non terminal (`ROUND_PREP` �
 | Défi raté, Challenger non éliminé | le Challenger |
 | Défi raté sur crâne adverse, Challenger éliminé | le propriétaire du crâne |
 | Défi raté sur crâne propre, Challenger éliminé | joueur désigné par le Challenger éliminé (`DESIGNATE_FIRST_PLAYER`) |
-| Challenger **et** propriétaire du crâne éliminés simultanément | **trou de règle officielle** — cf. §8.3, flag `double_elimination_first_player` |
+| Challenger **et** propriétaire du crâne éliminés simultanément | **`next_after_challenger`** (seule valeur v1) : prochain non éliminé dans le sens horaire après le Challenger — cf. §8.3 |
 
 ### 5.2 Incrémentation des défis réussis
 
-- `challenges_to_win == 2` (défaut) : le succès bascule `mat_flipped` false→true ; si déjà true, victoire immédiate. `challenges_won` ne dépasse jamais 2, la partie est finie.
-- **[EXT]** si `challenges_to_win > 2` (règle maison pour parties plus longues) : `mat_flipped` n'est plus suffisant, d'où le compteur `challenges_won` sur le joueur. En règles standard, les deux restent cohérents (`challenges_won = mat_flipped ? 1 : 0`, puis 2 = victoire).
+- Un défi réussi incrémente `challenges_won` (0 → 1 → 2) et bascule `mat_flipped` à `true` s'il ne l'était pas.
+- **Victoire immédiate** dès que `challenges_won == 2` (le 2e défi réussi, ou un succès alors que `mat_flipped` est déjà `true`) : `GAME_END`, winner = Challenger.
+- En v1, `challenges_to_win` n'est pas configurable : il vaut toujours **2**. Un défi gagné = tapis retourné (`mat_flipped`), deux défis gagnés = victoire et fin de partie. La règle maison `challenges_to_win > 2` est retirée.
 
 ### 5.3 Total des disques « sur la table »
 
-`total_discs_on_mats = Σ len(stack)` pour tous les joueurs **non éliminés**. Les disques en main ne comptent pas. Ce total est public et borne les enchères. Il ne change plus dès l'entrée dans `BIDDING`.
+`total_discs_on_mats = Σ len(stack)` pour tous les joueurs **non éliminés**. Les disques en main ne comptent pas. Ce total est public et borne les enchères. Il reste constant pendant les enchères et la tentative, **sauf** retrait de disques par un forfait ou une élimination (§4.12, §5.4) — ce qui peut rendre le pari impossible et arrêter la manche. Il diminue ensuite lors de la pénalité (rassemblement puis défausse), sans remettre en cause le pari déjà résolu.
 
 ### 5.4 Règle du crâne solitaire
 
@@ -381,7 +382,7 @@ Lecture officielle : « retiré définitivement du jeu sans être montré à qui
 
 ### 8.3 ⚠️ Double élimination simultanée
 Scénario : le Challenger retourne le crâne d'un adversaire **dont c'était le dernier disque** (crâne solitaire → adversaire éliminé) **et** perd lui-même son dernier disque à la défausse (→ Challenger éliminé). La règle dit « le joueur chez qui le crâne a été retourné devient premier joueur » — mais il est éliminé ! Non couvert officiellement.
-**Proposition par défaut (flag `double_elimination_first_player`)** : le premier joueur est le prochain joueur non éliminé dans le sens horaire après le Challenger. Alternatives : désignation par le Challenger, ou par le propriétaire avant son départ. Valeurs protocolaires : `next_after_challenger` (défaut), `challenger_designates`, `skull_owner_designates` ([spec_protocole.md](spec_protocole.md) §6.4).
+**Décision v1 (flag `double_elimination_first_player`)** : seule la valeur `next_after_challenger` est acceptée ; le premier joueur est le prochain joueur non éliminé dans le sens horaire après le Challenger ([spec_protocole.md](spec_protocole.md) §6.4). Les alternatives (`challenger_designates`, `skull_owner_designates`) sont réservées pour une évolution ultérieure : leur flux d'état (acteur attendu, transition) devra être spécifié ici avant activation.
 
 ### 8.4 ⚠️ Partie sans fin théorique si `lone_skull_elimination` désactivé — **sans objet en v1**
 Deux joueurs à un seul crâne chacun peuvent passer éternellement. En v1, `lone_skull_elimination=false` est retiré de `RulesConfig` ([spec_protocole.md](spec_protocole.md) §6.4) : la règle du crâne solitaire est toujours active, ce qui garantit la terminaison des parties sans plafond de manches. Le cas reste documenté pour une éventuelle réactivation ultérieure ; il faudrait alors un plafond de manches côté serveur.

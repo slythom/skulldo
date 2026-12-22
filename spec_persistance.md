@@ -1,6 +1,6 @@
 # Spec — Persistance skulldo
 
-> **Statut :** draft v1 — décisions figées, aucune implémentation n'existe encore.
+> **Statut :** draft v1 — décisions v1 actées, aucune implémentation n'existe encore ; points ouverts listés dans les specs.
 > **Périmètre :** comptes, mots de passe, jetons de session, jetons de réinitialisation, base SQLite, migrations, envoi SMTP des emails de réinitialisation.
 > **Références :** [spec_archi.md](spec_archi.md) · [spec_protocole.md](spec_protocole.md) · [spec_session.md](spec_session.md)
 
@@ -276,11 +276,12 @@ Traitement serveur, dans une transaction :
 5. `UPDATE password_reset_tokens SET used_at = now WHERE id = ...` ;
 6. révoquer tous les autres jetons de réinitialisation actifs du compte (`revoked_at = now`) ;
 7. révoquer **toutes** les sessions du compte (`UPDATE sessions SET revoked_at = now WHERE account_id = ... AND revoked_at IS NULL`) ;
-8. répondre `password_reset` (succès) ; **pas de connexion automatique** : le joueur doit appeler `login` avec son nouveau mot de passe.
+8. répondre `password_reset` (succès) ; **pas de connexion automatique** : le joueur doit appeler `login` avec son nouveau mot de passe ;
+9. fermer immédiatement les connexions WebSocket actives du compte avec le code `4003` (`SESSION_REVOKED`), **à l'exception de la connexion qui a envoyé `reset_password`** ; celle-ci reste ouverte ; si elle était authentifiée, son authentification est réinitialisée (le serveur lui envoie `session { account: null }` après `password_reset`) ([spec_session.md](spec_session.md) §5.6).
 
 - Le jeton de réinitialisation est à **usage unique** et expire au bout de 1 h.
 - Une nouvelle demande de réinitialisation invalide les jetons précédents.
-- Après succès, tous les appareils connectés avec l'ancien mot de passe seront déconnectés à leur prochaine authentification (le jeton n'est plus valide ; la connexion WebSocket en cours peut être fermée par la session, à préciser côté serveur : au minimum les jetons sont révoqués).
+- Après succès, tous les appareils connectés avec l'ancien mot de passe sont immédiatement déconnectés (`4003`), sauf la connexion qui a effectué la réinitialisation (qui reste ouverte, éventuellement déconnectée logiquement si elle était authentifiée) ; les appareils qui étaient dans une room/partie déclenchent le flux normal de déconnexion/grâce (`spec_session.md` §3).
 
 ---
 
