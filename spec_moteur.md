@@ -353,10 +353,10 @@ Toute action reçue dans un état où elle est illégale, ou par un acteur non a
 
 ---
 
-## 7. Invariants que le moteur doit garantir (base de la future suite de tests)
+## 7. Invariants que le moteur doit garantir (base de la suite de tests, cf. [spec_tests.md](spec_tests.md) §5)
 
 1. Un joueur éliminé ne peut plus jamais être acteur ni cible d'enchère, sauf comme acteur attendu d'une dernière action de résolution (`DESIGNATE_FIRST_PLAYER`, ou chooser en `PENALTY` s'il vient d'être éliminé par crâne solitaire).
-2. Le total `len(hand) + len(stack)` d'un joueur ne diminue que par une défausse de pénalité — jamais autrement.
+2. Le total `len(hand) + len(stack)` d'un joueur ne diminue que par une défausse de pénalité, une élimination par crâne solitaire ou un forfait — jamais autrement.
 3. Il existe toujours exactement un Challenger à la fin des enchères.
 4. `target` ne dépasse jamais le total des disques sur la table.
 5. Pendant `REVEAL_*`, l'ordre de révélation de la pile propre est strictement sommet→base, sans saut.

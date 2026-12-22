@@ -6,6 +6,7 @@
 > **Référence protocole :** [spec_protocole.md](spec_protocole.md)
 > **Référence session :** [spec_session.md](spec_session.md)
 > **Référence persistance :** [spec_persistance.md](spec_persistance.md)
+> **Référence tests :** [spec_tests.md](spec_tests.md)
 
 ---
 
@@ -63,6 +64,8 @@ internal/
   session/              # room = partie en cours, timeouts, joueurs absents
   lobby/                # création/rejoinder parties, matchmaking minimal
   view/                 # filtrage par joueur (information cachée §1.4)
+  store/                # persistance SQLite (comptes, jetons — spec_persistance.md)
+  mail/                 # envoi SMTP des emails de réinitialisation
 ```
 
 Règles de dépendance strictes :
@@ -70,6 +73,7 @@ Règles de dépendance strictes :
 - `engine` n'importe **rien** d'autre que la stdlib.
 - `session` connaît `engine` et `protocol`, jamais l'inverse.
 - `view` est la **seule** couche qui produit ce que voient les clients — le filtrage d'information cachée (§5.5 de la spec moteur) vit ici et nulle part ailleurs.
+- `store` et `mail` ne connaissent ni `engine` ni `protocol` ; `session` les orchestre.
 
 ## 4. Contrat client ↔ serveur
 
