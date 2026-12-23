@@ -7,7 +7,7 @@
 **Décisions structurantes actées :**
 
 - Cible principale : **mobile en paysage** (téléphone/tablette), tactile ; le projet reste exécutable en fenêtre sur desktop pour le développement et les tests.
-- Jeton de session stocké dans le **keystore de la plateforme** (Keychain iOS / Android Keystore), derrière une abstraction `TokenStore`.
+- Jeton de session stocké dans le **keystore de la plateforme** (Android Keystore en priorité pour la v1 ; Keychain iOS ultérieurement), derrière une abstraction `TokenStore`.
 - Tests automatisés avec **GUT** (Godot Unit Test), exécutables en headless.
 - Interface en **français uniquement** en v1, avec des clés de traduction centralisées pour ajouter d'autres langues plus tard.
 - Le client est une **vue pure** : aucune règle de jeu, aucun état métier autoritaire, aucune reconstruction à partir des événements.
@@ -61,8 +61,8 @@ client/
     token_store.gd             # interface TokenStore
     event_queue.gd             # file d'événements, vidage au resync
   platform/
-    token_store_android.gd     # Android Keystore (plugin/GDExtension)
-    token_store_ios.gd         # Keychain iOS
+    token_store_android.gd     # Android Keystore (priorité v1, plugin/GDExtension)
+    token_store_ios.gd         # Keychain iOS (phase ultérieure)
     token_store_desktop.gd     # fallback développement (user://), voir §4.2
   scenes/
     main.tscn                  # racine : écran courant + overlays
@@ -163,8 +163,8 @@ TokenStore
 ```
 
 - **Mobile** : implémentation native dans le keystore de la plateforme :
-  - Android : Android Keystore / EncryptedSharedPreferences via plugin ou GDExtension ;
-  - iOS : Keychain via plugin ou GDExtension.
+  - Android (priorité v1) : Android Keystore (éventuellement via chiffrement d'un fichier/SharedPreferences avec une clé Keystore) via plugin ou GDExtension ;
+  - iOS (phase ultérieure) : Keychain via plugin ou GDExtension, même interface `TokenStore`.
 - **Desktop (développement)** : fallback fichier `user://session.cfg` avec permissions restreintes, autorisé uniquement en build de développement (avertissement explicite) ; en production desktop, utiliser le keystore de l'OS ou ne pas persister.
 - Le jeton n'est jamais logué, jamais affiché, jamais mis dans une URL.
 - À la réception de `session` avec `token` : sauvegarde via `TokenStore` ; à `logout` ou `session` sans token : `clear()` ; à `welcome.account == null` alors qu'un jeton était chargé : `clear()` (jeton expiré/révoqué).
@@ -300,7 +300,7 @@ TokenStore
 | Langue | `fr` en v1 (structure i18n prête) |
 | Orientation mobile | paysage verrouillé |
 | Résolution de référence | 1280×720 ou 1920×1080 avec `stretch_mode = canvas_items`, `aspect = expand` (à ajuster à l'implémentation) |
-| Stockage jeton | `TokenStore` keystore plateforme (fallback dev desktop : `user://session.cfg`) |
+| Stockage jeton | `TokenStore` keystore plateforme (Android prioritaire v1 ; iOS ultérieur ; fallback dev desktop : `user://session.cfg`) |
 | Réglages locaux | `user://settings.cfg` (sons, animations réduites) |
 
 - Aucun mot de passe n'est stocké, même en option « se souvenir de moi » (seul le jeton l'est).
@@ -357,7 +357,7 @@ TokenStore
 3. **Plateau minimal** : affichage de `view`, `ActionBar` générée depuis `legal_actions`, actions de base, gestion des erreurs, fin de partie.
 4. **Reconnexion et forfait** : backoff, overlay, resync sans rejeu, `forfeit`, mode spectateur.
 5. **Juice** : animations/sons pilotés par les événements, bannières, retours visuels, option animations réduites.
-6. **Mobile** : adaptation paysage/encoches, keystore natif Android/iOS, tests GUT en CI headless, exports.
+6. **Mobile** : adaptation paysage/encoches, keystore natif Android (priorité v1), puis iOS (ultérieur), tests GUT en CI headless, exports.
 
 ---
 
@@ -368,7 +368,7 @@ TokenStore
 - **Spectateurs, replays, bots** : hors v1.
 - **3D** : hors périmètre (2D).
 - **Autres langues** : structure i18n prête, mais seule `fr` en v1.
-- **Choix exact du plugin/GDExtension de keystore** (Android/iOS) : à trancher à l'implémentation ; l'interface `TokenStore` isole le choix.
+- **Choix exact du plugin/GDExtension de keystore Android** : à trancher au début de la phase client via un spike Android ; iOS (Keychain) est traité ultérieurement avec la même interface `TokenStore`.
 - **Direction artistique, thème, sons et assets** : à définir dans une spec design/UX ultérieure.
 - **Export web** : non prévu en v1.
 - **Tests E2E client+serveur automatisés** : hors v1 ; recette manuelle via deux clients.
