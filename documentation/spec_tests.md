@@ -378,6 +378,6 @@ go test ./internal/protocol -run=^$ -fuzz=FuzzProtocolDecode     -fuzztime=10s
 - **Tests du client Godot** (scènes, animations, UI) : stratégie GUT couverte par [spec_client_godot.md](spec_client_godot.md) §8.
 - **Tests détaillés de lobby** : couverts par §4.3 ; le paquet `lobby` reste distinct de `session` (cf. `spec_archi.md` §3).
 - **Benchmarks de performance et profils** : à ajouter quand le serveur sera implémenté (packages `bench_test.go`, `go test -bench`).
-- **Tests de charge / stress multi-clients** : hors v1, à définir avec `ops`.
+- **Tests de charge / stress multi-clients** : hors v1, à définir avec [ops.md](ops.md).
 - **Tests de sécurité offensifs / pentest** : hors v1 ; `govulncheck` et analyse statique restent en CI.
-- **Configuration détaillée de `golangci-lint`** : spec lint/CI ou `ops`.
+- **Configuration détaillée de `golangci-lint`** : spec lint/CI ou [ops.md](ops.md).

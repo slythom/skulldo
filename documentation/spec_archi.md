@@ -8,6 +8,7 @@
 > **Référence persistance :** [spec_persistance.md](spec_persistance.md)
 > **Référence tests :** [spec_tests.md](spec_tests.md)
 > **Référence client :** [spec_client_godot.md](spec_client_godot.md)
+> **Référence exploitation :** [ops.md](ops.md)
 
 ---
 
@@ -114,7 +115,7 @@ Ce que la spec moteur exclut explicitement mais que le serveur doit couvrir :
 3. **Protocole + session** : WebSocket, rooms, actions → événements → vues, grâce/forfait, arrêt propre ([spec_protocole.md](spec_protocole.md), [spec_session.md](spec_session.md)).
 4. **Client Godot minimal** : plateau, poser/révéler, débogage via deux clients ([spec_client_godot.md](spec_client_godot.md)).
 5. **Juice** : animations, particules, sons.
-6. **Packaging mobile et exploitation** : exports Godot, configuration serveur, sauvegardes, supervision (`ops` à écrire).
+6. **Packaging mobile et exploitation** : exports Godot, configuration serveur, sauvegardes, supervision ([ops.md](ops.md)).
 
 ## 8. Hors périmètre de cette spec (rappel)
 

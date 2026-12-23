@@ -340,7 +340,7 @@ Toutes les valeurs sont des défauts configurables côté serveur (fichier de co
 - **Remplacement par un bot / IA** après forfait ou absence : non prévu.
 - **Spectateurs** : non couverts.
 - **Persistance des comptes, jetons et réinitialisation** : couverte par [spec_persistance.md](spec_persistance.md) ; historique et statistiques hors v1.
-- **Déploiement, observabilité, métriques, logs, supervision** : `ops` (à écrire).
+- **Déploiement, observabilité, métriques, logs, supervision** : [ops.md](ops.md).
 - **Matchmaking et lobby avancé** : hors v1.
 - **Client Godot** (gestion de la reconnexion, affichage des timers de grâce) : couvert par [spec_client_godot.md](spec_client_godot.md).
 - **Multi-instance / routage sticky** : hors v1 ; les rooms sont locales au processus.

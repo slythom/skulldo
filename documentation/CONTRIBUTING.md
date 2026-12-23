@@ -1,7 +1,7 @@
 # Contribuer à skulldo
 
 > **Statut :** cadre documentaire `draft v1` — décisions v1 actées, aucune implémentation n'existe encore ; points ouverts listés dans les specs.
-> Ce document complète le [README.md](README.md) et les spécifications ; en cas de doute sur une règle ou un comportement, la spec concernée fait foi.
+> Ce document complète le [README.md](../README.md) et les spécifications ; en cas de doute sur une règle ou un comportement, la spec concernée fait foi.
 
 ---
 

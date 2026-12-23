@@ -412,4 +412,4 @@ Ex. : le Challenger atteint son pari (victoire de défi → il gagne) **au momen
 - IA / bots, spectateurs, replays.
 - Historique et statistiques.
 - Design/UX, graphismes, sons.
-- Exploitation (déploiement, sauvegardes, supervision — `ops` à écrire).
+- Exploitation (déploiement, sauvegardes, supervision) → [ops.md](ops.md).

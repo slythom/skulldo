@@ -60,7 +60,7 @@ file:./data/skulldo.db?_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)&_pra
 
 - Les écritures sont rares (inscriptions, connexions, révocations, réinitialisations) : `busy_timeout` suffit à absorber la contention entre lecteurs et écrivain unique.
 - Les requêtes sont toujours **paramétrées** (jamais de concaténation SQL).
-- Les sauvegardes relèvent de `ops` (copie cohérente avec checkpoint WAL ou API de backup SQLite).
+- Les sauvegardes relèvent de [ops.md](ops.md) (copie cohérente avec checkpoint WAL ou API de backup SQLite).
 
 ### 2.2 Conventions
 
@@ -335,7 +335,7 @@ CREATE TABLE schema_migrations (
 
 - Au démarrage : appliquer dans l'ordre croissant les fichiers `0001_init.sql`, `0002_*.sql`… non encore enregistrés, chacun dans une transaction.
 - En cas d'échec : arrêter le serveur avec un message explicite (pas de démarrage à moitié migré).
-- Pas de migrations « down » en v1 ; les sauvegardes avant migration relèvent de `ops`.
+- Pas de migrations « down » en v1 ; les sauvegardes avant migration relèvent de [ops.md](ops.md).
 - Toute évolution du schéma (historique, statistiques, vérification d'email, etc.) passe par une nouvelle migration.
 
 ---
@@ -386,5 +386,5 @@ CREATE TABLE schema_migrations (
 - **OAuth / autres fournisseurs d'identité** : hors v1.
 - **File d'envoi d'emails / retry / outbox** : hors v1 (SMTP direct synchrone).
 - **PostgreSQL / multi-instance** : hors v1 ; le dépôt est conçu pour rester remplaçable.
-- **Sauvegardes et supervision de la base** : `ops` (à écrire).
+- **Sauvegardes et supervision de la base** : [ops.md](ops.md).
 - **Page web de réinitialisation** : hors v1 ; le client Godot saisit le jeton reçu par email (ou le lien `public_reset_url` est utilisé si une page est ajoutée plus tard).
