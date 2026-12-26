@@ -138,6 +138,8 @@ services:
 
 ### 2.2 Variables principales
 
+> **Adresses d'écoute — développement vs production :** `.env.example` fournit des valeurs de **développement local** (`127.0.0.1:8080`, `127.0.0.1:9090`, `./data/skulldo.db`). En production Docker Compose, le `.env` du VPS **doit** utiliser les adresses d'écoute du conteneur : `SKULLDO_LISTEN_ADDR=0.0.0.0:8080`, `SKULLDO_ADMIN_ADDR=0.0.0.0:9090`, `SKULLDO_DB_PATH=/data/skulldo.db`. Ce sont les ports publiés par `compose.yaml` sur `127.0.0.1` côté hôte qui assurent la restriction d'accès ; un bind `127.0.0.1` dans le conteneur rendrait `/ws` et l'admin injoignables depuis Caddy/SigNoz.
+
 | Variable | Défaut | Rôle / référence |
 |---|---|---|
 | `SKULLDO_LISTEN_ADDR` | `0.0.0.0:8080` | Écoute WebSocket (dans le conteneur ; hôte publié sur loopback) |
@@ -442,6 +444,7 @@ docker compose up -d
 - [ ] Site Caddy ajouté (proxy `/ws` vers `127.0.0.1:8080`, TLS actif).
 - [ ] `/opt/skulldo` créé (`compose.yaml`, `.env` en `0600`, `data/` et `backups/` en `0700`).
 - [ ] Secrets SMTP et variables `SKULLDO_*` renseignés ; `SKULLDO_IMAGE_TAG` fixé.
+- [ ] `.env` de production utilise `SKULLDO_LISTEN_ADDR=0.0.0.0:8080`, `SKULLDO_ADMIN_ADDR=0.0.0.0:9090` et `SKULLDO_DB_PATH=/data/skulldo.db`.
 - [ ] Conteneur démarré, `healthy`, `/readyz` = `200`, `/ws` joignable en `wss://`.
 - [ ] Logs JSON visibles dans SigNoz ; métriques `skulldo_*` scrapées ; dashboards et alertes créés.
 - [ ] Cron/systemd de sauvegarde actif ; premier snapshot intègre ; restauration testée sur un dossier temporaire.
