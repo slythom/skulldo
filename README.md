@@ -18,6 +18,7 @@ Jeu de plateau **Skull** (Hervé Marly) en ligne : serveur **Go** autoritaire, c
 | 7 | [spec_tests.md](documentation/spec_tests.md) | Stratégie et outillage de tests, invariants, couverture, CI |
 | 8 | [spec_client_godot.md](documentation/spec_client_godot.md) | Client Godot 4.8 : architecture, écrans, réseau, reconnexion, animations, tests GUT |
 | 9 | [ops.md](documentation/ops.md) | Exploitation : VPS Docker Compose, Caddy, SigNoz, sauvegardes SQLite, CI/CD |
+| 10 | [ROADMAP.md](ROADMAP.md) | Roadmap de développement détaillée, tâche par tâche, par phases |
 
 ## Prérequis
 
