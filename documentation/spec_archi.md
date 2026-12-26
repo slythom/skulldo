@@ -111,6 +111,8 @@ Ce que la spec moteur exclut explicitement mais que le serveur doit couvrir :
 
 ## 7. Phases de réalisation suggérées
 
+> **Roadmap détaillée tâche par tâche :** [ROADMAP.md](../ROADMAP.md).
+
 1. **Moteur Go** : implémenter `spec_moteur.md`, tests des invariants §7 et propriétés `rapid` ([spec_tests.md](spec_tests.md)). Aucun réseau.
 2. **Persistance SQLite** : schéma, migrations, comptes, jetons, réinitialisation email ([spec_persistance.md](spec_persistance.md)).
 3. **Protocole + session** : WebSocket, rooms, actions → événements → vues, grâce/forfait, arrêt propre ([spec_protocole.md](spec_protocole.md), [spec_session.md](spec_session.md)).
