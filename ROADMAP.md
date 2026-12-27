@@ -32,9 +32,7 @@
 
 ---
 
-## Phase 1 — Moteur Go (`feat/engine-*`)
-
-Branche suggérée : `feat/engine-core` puis `test/engine-properties` (ou une branche unique si le périmètre reste maîtrisé).
+## Phase 1 — Moteur Go (`feat/engine`)
 
 ### 1.1 Modèle et types
 
