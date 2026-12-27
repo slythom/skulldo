@@ -14,3 +14,4 @@ et le projet suit le [Semantic Versioning](https://semver.org/lang/fr/).
 - Squelette du serveur : écoute jeu `/ws` (réponse `501` en attendant le protocole), écoute d'administration `/healthz` et `/version`, logs JSON `slog`, arrêt propre sur `SIGINT`/`SIGTERM`.
 - Package `internal/version` pour la version et le commit de build.
 - `.gitignore`, `.env.example` et workflow CI GitHub Actions (formatage, `go vet`, tests `-race` avec couverture en artefact, build).
+- Configuration `golangci-lint`, scan de vulnérabilités `govulncheck` et script `scripts/check-coverage.sh` (seuils par couche) intégrés à la CI.
