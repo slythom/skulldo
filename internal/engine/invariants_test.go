@@ -560,20 +560,20 @@ func TestEngine_PublicEventsNoHiddenDisc(t *testing.T) {
 		PlayerEliminated{}, LastChanceOffered{}, LastChanceTaken{},
 		LastChanceRefused{}, FirstPlayerDesignated{}, RoundEnded{}, GameEnded{},
 	}
-	discType := reflect.TypeOf(Disc(""))
+	discType := reflect.TypeFor[Disc]()
 	for _, ev := range publicEvents {
 		typ := reflect.TypeOf(ev)
-		for i := 0; i < typ.NumField(); i++ {
-			if typ.Field(i).Type == discType && typ != reflect.TypeOf(DiscRevealed{}) {
-				t.Fatalf("public event %T has hidden disc field %s", ev, typ.Field(i).Name)
+		for field := range typ.Fields() {
+			if field.Type == discType && typ != reflect.TypeFor[DiscRevealed]() {
+				t.Fatalf("public event %T has hidden disc field %s", ev, field.Name)
 			}
 		}
 	}
 	// DiscDiscarded carries the disc privately; it is filtered by the view layer.
-	typ := reflect.TypeOf(DiscDiscarded{})
+	typ := reflect.TypeFor[DiscDiscarded]()
 	found := false
-	for i := 0; i < typ.NumField(); i++ {
-		if typ.Field(i).Name == "Disc" && typ.Field(i).Type == discType {
+	for field := range typ.Fields() {
+		if field.Name == "Disc" && field.Type == discType {
 			found = true
 		}
 	}

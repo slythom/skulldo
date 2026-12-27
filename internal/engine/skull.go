@@ -3,7 +3,7 @@ package engine
 import (
 	"errors"
 	"fmt"
-	"math/rand"
+	"math/rand/v2"
 )
 
 type PlayerID int
@@ -117,7 +117,7 @@ func NewGame(playerCount int, cfg RulesConfig, firstPlayer *PlayerID, rng *rand.
 		}
 		fp = *firstPlayer
 	} else {
-		fp = PlayerID(rng.Intn(playerCount))
+		fp = PlayerID(rng.IntN(playerCount))
 	}
 
 	lastChance := LastChanceState{Status: LastChanceDisabled}

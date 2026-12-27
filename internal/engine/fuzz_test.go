@@ -1,7 +1,7 @@
 package engine
 
 import (
-	"math/rand"
+	"math/rand/v2"
 	"testing"
 )
 
@@ -53,7 +53,7 @@ func FuzzEngineActionSequence(f *testing.F) {
 		for _, b := range data {
 			seed = seed*31 + int64(b)
 		}
-		rng := rand.New(rand.NewSource(seed))
+		rng := rand.New(rand.NewPCG(uint64(seed), uint64(seed)))
 		g, _, err := NewGame(players, cfg, nil, rng)
 		if err != nil {
 			t.Fatalf("NewGame error = %v", err)
@@ -62,10 +62,7 @@ func FuzzEngineActionSequence(f *testing.F) {
 			t.Fatalf("initial invariants violated: %v", v)
 		}
 
-		maxActions := len(data)
-		if maxActions > 500 {
-			maxActions = 500
-		}
+		maxActions := min(len(data), 500)
 		for i := 0; i < maxActions && g.State != StateGameEnd; i++ {
 			base := 2 + i*3
 			var actor PlayerID

@@ -2,7 +2,7 @@ package engine
 
 import (
 	"errors"
-	"math/rand"
+	"math/rand/v2"
 	"reflect"
 	"testing"
 )
@@ -10,7 +10,7 @@ import (
 func newTestGame(t *testing.T, n int, cfg RulesConfig, first PlayerID, seed int64) *Game {
 	t.Helper()
 	fp := first
-	g, events, err := NewGame(n, cfg, &fp, rand.New(rand.NewSource(seed)))
+	g, events, err := NewGame(n, cfg, &fp, rand.New(rand.NewPCG(uint64(seed), uint64(seed))))
 	if err != nil {
 		t.Fatalf("NewGame() error = %v", err)
 	}
@@ -56,7 +56,7 @@ func wantKinds(t *testing.T, events []Event, want ...EventKind) {
 }
 
 func TestNewGameValidation(t *testing.T) {
-	rng := rand.New(rand.NewSource(1))
+	rng := rand.New(rand.NewPCG(1, 1))
 	for _, n := range []int{0, 2, 7} {
 		if _, _, err := NewGame(n, RulesConfig{}, nil, rng); !errors.Is(err, ErrInvalidPlayerCount) {
 			t.Fatalf("NewGame(%d) error = %v, want %v", n, err, ErrInvalidPlayerCount)
@@ -75,7 +75,7 @@ func TestNewGameValidation(t *testing.T) {
 }
 
 func TestNewGameInitialState(t *testing.T) {
-	g, events, err := NewGame(4, RulesConfig{LastChanceDisc: true}, nil, rand.New(rand.NewSource(7)))
+	g, events, err := NewGame(4, RulesConfig{LastChanceDisc: true}, nil, rand.New(rand.NewPCG(7, 7)))
 	if err != nil {
 		t.Fatalf("NewGame() error = %v", err)
 	}
@@ -98,7 +98,7 @@ func TestNewGameInitialState(t *testing.T) {
 	}
 	wantKinds(t, events, EventGameStarted, EventRoundStarted)
 
-	noLC, _, err := NewGame(3, RulesConfig{}, nil, rand.New(rand.NewSource(1)))
+	noLC, _, err := NewGame(3, RulesConfig{}, nil, rand.New(rand.NewPCG(1, 1)))
 	if err != nil {
 		t.Fatal(err)
 	}
