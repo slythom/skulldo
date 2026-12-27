@@ -18,3 +18,7 @@ et le projet suit le [Semantic Versioning](https://semver.org/lang/fr/).
 - Moteur de jeu pur `internal/engine` : modèle, états, actions, événements, transitions complètes (pose, enchères, révélations, pénalité, dernière chance, désignation), forfait transverse, cas limites (crâne solitaire, double élimination, `draw`).
 - Tests du moteur : tests unitaires et table-driven, un test par invariant, propriétés `rapid` (invariants, non-mutation, terminaison, séquence d'événements, modèle stateful), fuzzing `FuzzEngineActionSequence` avec corpus, couverture ≥ 95 %.
 - Spécifications mises à jour pour le cas `draw` (élimination simultanée de tous les survivants) et le dernier survivant en attente de `LAST_CHANCE_OFFER`.
+
+### Changed
+
+- Modernisation Go : `slices.Contains`, `maps.Copy`, `min`, `range` sur entier, `reflect.TypeFor`/`Type.Fields`, migration de `math/rand` vers `math/rand/v2` et activation du linter `modernize`.

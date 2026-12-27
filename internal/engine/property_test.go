@@ -2,7 +2,8 @@ package engine
 
 import (
 	"fmt"
-	"math/rand"
+	"maps"
+	"math/rand/v2"
 	"reflect"
 	"testing"
 
@@ -57,9 +58,7 @@ func snapshot(g *Game) gameSnapshot {
 	}
 	if g.InitialPlaced != nil {
 		s.InitialPlaced = make(map[PlayerID]bool, len(g.InitialPlaced))
-		for k, v := range g.InitialPlaced {
-			s.InitialPlaced[k] = v
-		}
+		maps.Copy(s.InitialPlaced, g.InitialPlaced)
 	}
 	if g.CurrentPlayer != nil {
 		v := *g.CurrentPlayer
@@ -68,9 +67,7 @@ func snapshot(g *Game) gameSnapshot {
 	if g.Bidding != nil {
 		b := *g.Bidding
 		b.Passed = make(map[PlayerID]bool, len(g.Bidding.Passed))
-		for k, v := range g.Bidding.Passed {
-			b.Passed[k] = v
-		}
+		maps.Copy(b.Passed, g.Bidding.Passed)
 		s.Bidding = &b
 	}
 	if len(g.Revealed) > 0 {
@@ -85,28 +82,28 @@ func snapshot(g *Game) gameSnapshot {
 }
 
 func randomDisc(rng *rand.Rand) Disc {
-	return []Disc{Flower, Skull, LastChance}[rng.Intn(3)]
+	return []Disc{Flower, Skull, LastChance}[rng.IntN(3)]
 }
 
 func randomAction(rng *rand.Rand, g *Game) Action {
 	n := len(g.Players)
-	switch rng.Intn(13) {
+	switch rng.IntN(13) {
 	case 0:
 		return PlaceInitialDisc{Disc: randomDisc(rng)}
 	case 1:
 		return PlaceDisc{Disc: randomDisc(rng)}
 	case 2:
-		return StartChallenge{N: rng.Intn(g.TotalDiscsOnMats()+3) - 1}
+		return StartChallenge{N: rng.IntN(g.TotalDiscsOnMats()+3) - 1}
 	case 3:
-		return Bid{K: rng.Intn(g.TotalDiscsOnMats()+3) - 1}
+		return Bid{K: rng.IntN(g.TotalDiscsOnMats()+3) - 1}
 	case 4:
 		return Pass{}
 	case 5:
 		return RevealNextOwnDisc{}
 	case 6:
-		return RevealOpponentDisc{Target: PlayerID(rng.Intn(n + 1))}
+		return RevealOpponentDisc{Target: PlayerID(rng.IntN(n + 1))}
 	case 7:
-		return PickDiscToDiscard{Index: rng.Intn(6) - 1}
+		return PickDiscToDiscard{Index: rng.IntN(6) - 1}
 	case 8:
 		return ChooseDiscToDiscard{Disc: randomDisc(rng)}
 	case 9:
@@ -114,29 +111,29 @@ func randomAction(rng *rand.Rand, g *Game) Action {
 	case 10:
 		return RefuseLastChance{}
 	case 11:
-		return DesignateFirstPlayer{Player: PlayerID(rng.Intn(n + 1))}
+		return DesignateFirstPlayer{Player: PlayerID(rng.IntN(n + 1))}
 	default:
 		return Forfeit{}
 	}
 }
 
 func chooseLegalAction(rng *rand.Rand, g *Game) (PlayerID, Action, bool) {
-	if rng.Intn(100) < 5 {
+	if rng.IntN(100) < 5 {
 		alive := g.alivePlayers()
 		if len(alive) > 0 {
-			return alive[rng.Intn(len(alive))], Forfeit{}, true
+			return alive[rng.IntN(len(alive))], Forfeit{}, true
 		}
 	}
 	expected := g.ExpectedActors()
 	if len(expected) == 0 {
 		return 0, nil, false
 	}
-	actor := expected[rng.Intn(len(expected))]
+	actor := expected[rng.IntN(len(expected))]
 	actions := g.LegalActions(actor)
 	if len(actions) == 0 {
 		return 0, nil, false
 	}
-	return actor, actions[rng.Intn(len(actions))], true
+	return actor, actions[rng.IntN(len(actions))], true
 }
 
 func firstEventIndex(events []Event, kind EventKind) int {
@@ -280,8 +277,8 @@ func playRandom(t *rapid.T, g *Game, rng *rand.Rand, maxSteps int, allowIllegal 
 	for step := 0; step < maxSteps && g.State != StateGameEnd; step++ {
 		var actor PlayerID
 		var action Action
-		if allowIllegal && rng.Intn(100) < 30 {
-			actor = PlayerID(rng.Intn(len(g.Players) + 1))
+		if allowIllegal && rng.IntN(100) < 30 {
+			actor = PlayerID(rng.IntN(len(g.Players) + 1))
 			action = randomAction(rng, g)
 		} else {
 			var ok bool
@@ -314,7 +311,7 @@ func TestEngine_InvariantsHold(t *testing.T) {
 		players := rapid.IntRange(3, 6).Draw(t, "players")
 		lastChance := rapid.Bool().Draw(t, "lastChance")
 		seed := int64(rapid.IntRange(0, 1<<30).Draw(t, "seed"))
-		rng := rand.New(rand.NewSource(seed))
+		rng := rand.New(rand.NewPCG(uint64(seed), uint64(seed)))
 		g, _, err := NewGame(players, RulesConfig{LastChanceDisc: lastChance}, nil, rng)
 		if err != nil {
 			t.Fatalf("NewGame error = %v", err)
@@ -331,13 +328,13 @@ func TestEngine_IllegalActionDoesNotMutate(t *testing.T) {
 		players := rapid.IntRange(3, 6).Draw(t, "players")
 		lastChance := rapid.Bool().Draw(t, "lastChance")
 		seed := int64(rapid.IntRange(0, 1<<30).Draw(t, "seed"))
-		rng := rand.New(rand.NewSource(seed))
+		rng := rand.New(rand.NewPCG(uint64(seed), uint64(seed)))
 		g, _, err := NewGame(players, RulesConfig{LastChanceDisc: lastChance}, nil, rng)
 		if err != nil {
 			t.Fatalf("NewGame error = %v", err)
 		}
 		// Advance a little so the property is checked in non-trivial states too.
-		playRandom(t, g, rng, rng.Intn(25), false)
+		playRandom(t, g, rng, rng.IntN(25), false)
 
 		// Guaranteed rejection.
 		before := snapshot(g)
@@ -355,8 +352,8 @@ func TestEngine_IllegalActionDoesNotMutate(t *testing.T) {
 			t.Fatal("unknown action mutated state")
 		}
 
-		for i := 0; i < 20; i++ {
-			actor := PlayerID(rng.Intn(len(g.Players) + 1))
+		for range 20 {
+			actor := PlayerID(rng.IntN(len(g.Players) + 1))
 			action := randomAction(rng, g)
 			before := snapshot(g)
 			if _, err := g.Apply(actor, action); err != nil {
@@ -373,7 +370,7 @@ func TestEngine_Terminates(t *testing.T) {
 		players := rapid.IntRange(3, 6).Draw(t, "players")
 		lastChance := rapid.Bool().Draw(t, "lastChance")
 		seed := int64(rapid.IntRange(0, 1<<30).Draw(t, "seed"))
-		rng := rand.New(rand.NewSource(seed))
+		rng := rand.New(rand.NewPCG(uint64(seed), uint64(seed)))
 		g, _, err := NewGame(players, RulesConfig{LastChanceDisc: lastChance}, nil, rng)
 		if err != nil {
 			t.Fatalf("NewGame error = %v", err)
@@ -393,7 +390,7 @@ func TestEngine_EventsSequence(t *testing.T) {
 		players := rapid.IntRange(3, 6).Draw(t, "players")
 		lastChance := rapid.Bool().Draw(t, "lastChance")
 		seed := int64(rapid.IntRange(0, 1<<30).Draw(t, "seed"))
-		rng := rand.New(rand.NewSource(seed))
+		rng := rand.New(rand.NewPCG(uint64(seed), uint64(seed)))
 		g, _, err := NewGame(players, RulesConfig{LastChanceDisc: lastChance}, nil, rng)
 		if err != nil {
 			t.Fatalf("NewGame error = %v", err)
@@ -505,7 +502,7 @@ func TestEngine_Stateful(t *testing.T) {
 		players := rapid.IntRange(3, 6).Draw(t, "players")
 		lastChance := rapid.Bool().Draw(t, "lastChance")
 		seed := int64(rapid.IntRange(0, 1<<30).Draw(t, "seed"))
-		rng := rand.New(rand.NewSource(seed))
+		rng := rand.New(rand.NewPCG(uint64(seed), uint64(seed)))
 		g, _, err := NewGame(players, RulesConfig{LastChanceDisc: lastChance}, nil, rng)
 		if err != nil {
 			t.Fatalf("NewGame error = %v", err)

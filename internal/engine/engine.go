@@ -1,5 +1,7 @@
 package engine
 
+import "slices"
+
 func (g *Game) Apply(actor PlayerID, action Action) ([]Event, error) {
 	if action == nil {
 		return nil, ErrUnknownAction
@@ -54,12 +56,7 @@ func (g *Game) Apply(actor PlayerID, action Action) ([]Event, error) {
 }
 
 func (g *Game) isExpectedActor(actor PlayerID) bool {
-	for _, id := range g.ExpectedActors() {
-		if id == actor {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(g.ExpectedActors(), actor)
 }
 
 func (g *Game) ExpectedActors() []PlayerID {
@@ -631,12 +628,7 @@ func (g *Game) finishRound(result RoundResult, success bool, challenger *PlayerI
 }
 
 func containsDisc(discs []Disc, d Disc) bool {
-	for _, x := range discs {
-		if x == d {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(discs, d)
 }
 
 func (g *Game) consumeDiscardedLastChance(p *Player, d Disc) {
