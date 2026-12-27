@@ -20,13 +20,13 @@
 
 ## Phase 0 — Finaliser le bootstrap (`chore/bootstrap`)
 
-- [ ] Relire et committer les fichiers de bootstrap sur `chore/bootstrap`.
-- [ ] Vérifier la CI minimale : `gofmt`, `go vet`, `go test ./... -race -coverprofile`, `go build`.
+- [x] Relire et committer les fichiers de bootstrap sur `chore/bootstrap`.
+- [x] Vérifier la CI minimale : `gofmt`, `go vet`, `go test ./... -race -coverprofile`, `go build`.
 - [x] Ajouter `.golangci.yml` et l'étape `golangci-lint` en CI (aligné sur `spec_tests.md` §7.2).
 - [x] Ajouter `govulncheck` en CI.
 - [x] Ajouter `scripts/check-coverage.sh` (seuils par couche, gère les paquets présents) et le brancher en CI.
-- [ ] Compléter `CHANGELOG.md` `[Unreleased]` si besoin.
-- [ ] Fusionner `chore/bootstrap` dans `main` après CI verte.
+- [x] Compléter `CHANGELOG.md` `[Unreleased]` si besoin.
+- [x] Fusionner `chore/bootstrap` dans `main` après CI verte.
 
 **Gate :** CI verte sur `main`, module Go initialisé, squelette serveur démarrable, aucun secret commité.
 
