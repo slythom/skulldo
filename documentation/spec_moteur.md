@@ -253,20 +253,21 @@ Impossible : pour retourner un crâne, il faut des disques en jeu, et le Challen
 1. **Récupération :** chaque joueur non éliminé reprend tous ses disques en main. **Aucun disque non retourné n'est révélé** — le moteur ne doit pas émettre d'événement dévoilant leur nature.
 2. **Vérification crâne solitaire (§5.4)** si pas déjà traitée.
 3. **Vérifications de victoire, dans l'ordre :**
-   - si succès et `challenges_won(challenger) == 2` → `GAME_END`, winner = Challenger ;
-   - si un seul joueur non éliminé reste → `GAME_END`, winner = ce joueur.
+   - si succès et `challenges_won(challenger) == 2` → `GAME_END`, winner = Challenger, raison `challenges_won` ;
+   - si un seul joueur non éliminé reste → `GAME_END`, winner = ce joueur, raison `last_survivor` ;
+   - si aucun joueur non éliminé ne reste (double élimination simultanée sur les deux derniers joueurs) → `GAME_END`, winner = `null`, raison `draw`.
 4. **Sinon :** fixation du premier joueur suivant selon la table §5.1, `round_number += 1`, → `ROUND_PREP`.
 
 ### 4.11 `GAME_END`
 
-- État terminal. `winner` renseigné. Le moteur n'accepte plus aucune action.
+- État terminal. `winner` renseigné, sauf en cas de `draw` (égalité par élimination simultanée de tous les survivants). Le moteur n'accepte plus aucune action.
 
 ### 4.12 `Forfeit` — élimination par forfait (action transverse)
 
 Action hors flux normal, disponible dans tout état non terminal (`ROUND_PREP` à `DESIGNATE_FIRST_PLAYER`) pour tout joueur **non éliminé**. Elle est déclenchée par le serveur à la suite du message `forfeit` ou de l'expiration du délai de grâce ([spec_session.md](spec_session.md) §4).
 
 1. **Élimination immédiate :** le joueur est marqué `eliminated` ; sa main, sa pile et, le cas échéant, le **tas rassemblé en `PENALTY`** sont retirés du jeu ; ses disques déjà retournés dans la tentative en cours sont retirés de `revealed`. Événement `PlayerEliminated { player, reason: "forfeit" }`.
-2. **Vérification de survie :** s'il ne reste qu'un joueur non éliminé → `GAME_END`, winner = ce joueur, raison `last_survivor` ; la manche est close sans résultat de défi (`RoundEnded.result = "aborted"`).
+2. **Vérification de survie :** s'il ne reste qu'un joueur non éliminé → `GAME_END`, winner = ce joueur, raison `last_survivor` ; la manche est close sans résultat de défi (`RoundEnded.result = "aborted"`). Un Challenger en `LAST_CHANCE_OFFER` compte comme non éliminé, même s'il n'a momentanément aucun disque ; s'il devient le dernier survivant, la partie se termine sans résoudre l'offre.
 3. **Mise à jour des références :** le joueur est retiré de `expected_actors`, `passed` et des éligibles aux enchères ; s'il était `first_player`, le premier joueur devient le suivant non éliminé dans le sens horaire.
 4. **Manche bloquante :** la manche en cours s'arrête **sans résultat de défi** (`RoundEnded { result: "aborted" }`) si :
    - le joueur était le **Challenger** (`current_bidder` en `BIDDING`, ou en `REVEAL_OWN`, `REVEAL_OTHERS`, `PENALTY`, `LAST_CHANCE_OFFER`) ;
@@ -382,7 +383,7 @@ Lecture officielle : « retiré définitivement du jeu sans être montré à qui
 
 ### 8.3 ⚠️ Double élimination simultanée
 Scénario : le Challenger retourne le crâne d'un adversaire **dont c'était le dernier disque** (crâne solitaire → adversaire éliminé) **et** perd lui-même son dernier disque à la défausse (→ Challenger éliminé). La règle dit « le joueur chez qui le crâne a été retourné devient premier joueur » — mais il est éliminé ! Non couvert officiellement.
-**Décision v1 (flag `double_elimination_first_player`)** : seule la valeur `next_after_challenger` est acceptée ; le premier joueur est le prochain joueur non éliminé dans le sens horaire après le Challenger ([spec_protocole.md](spec_protocole.md) §6.4). Les alternatives (`challenger_designates`, `skull_owner_designates`) sont réservées pour une évolution ultérieure : leur flux d'état (acteur attendu, transition) devra être spécifié ici avant activation.
+**Décision v1 (flag `double_elimination_first_player`)** : seule la valeur `next_after_challenger` est acceptée ; le premier joueur est le prochain joueur non éliminé dans le sens horaire après le Challenger ([spec_protocole.md](spec_protocole.md) §6.4). Les alternatives (`challenger_designates`, `skull_owner_designates`) sont réservées pour une évolution ultérieure : leur flux d'état (acteur attendu, transition) devra être spécifié ici avant activation. Si le Challenger et le propriétaire du crâne étaient les deux derniers joueurs non éliminés, aucun survivant ne reste : la partie se termine en `draw` (§4.10).
 
 ### 8.4 ⚠️ Partie sans fin théorique si `lone_skull_elimination` désactivé — **sans objet en v1**
 Deux joueurs à un seul crâne chacun peuvent passer éternellement. En v1, `lone_skull_elimination=false` est retiré de `RulesConfig` ([spec_protocole.md](spec_protocole.md) §6.4) : la règle du crâne solitaire est toujours active, ce qui garantit la terminaison des parties sans plafond de manches. Le cas reste documenté pour une éventuelle réactivation ultérieure ; il faudrait alors un plafond de manches côté serveur.

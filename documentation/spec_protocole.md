@@ -536,8 +536,8 @@ Aucun succès n'est acquitté par un message générique : la réponse est le sn
 | `round_number` | int | Numéro de manche courant (commence à 1). |
 | `first_player` | player_id | Premier joueur de la manche courante. |
 | `expected_actors` | player_id[] | Joueurs dont le moteur attend une action maintenant. Peut être vide (`GAME_END`), contenir plusieurs joueurs (`ROUND_PREP`), ou contenir un joueur éliminé (`DESIGNATE_FIRST_PLAYER`). C'est la **seule** source de vérité pour « à qui de jouer ». |
-| `winner` | player_id \| null | Renseigné uniquement en `GAME_END`. |
-| `end_reason` | `"challenges_won"` \| `"last_survivor"` \| null | Renseigné uniquement en `GAME_END` ; miroir de `GameEnded.reason` (utile en resync, les événements n'étant pas rejoués). |
+| `winner` | player_id \| null | Renseigné uniquement en `GAME_END` ; `null` en cas de `draw`. |
+| `end_reason` | `"challenges_won"` \| `"last_survivor"` \| `"draw"` \| null | Renseigné uniquement en `GAME_END` ; miroir de `GameEnded.reason` (utile en resync, les événements n'étant pas rejoués). |
 | `players` | objet[] | Infos publiques de chaque joueur, triées par `id` croissant. |
 | `table` | objet | État public du centre de table (§7.4). |
 | `self` | objet | Infos propres au destinataire de la vue (§7.5). |
@@ -1060,7 +1060,7 @@ Si la main est vide, seule `StartChallenge` est proposée.
 | `LastChanceRefused` | `{ "player": player_id }` | public | `RefuseLastChance` accepté |
 | `FirstPlayerDesignated` | `{ "by": player_id, "player": player_id }` | public | `DesignateFirstPlayer` accepté (`by` = Challenger éliminé) |
 | `RoundEnded` | `{ "round_number": int, "result": "challenge_succeeded"\|"challenge_failed"\|"aborted", "next_first_player": player_id \| null }` | public | Résolution de `ROUND_END` ; `result: "aborted"` pour une manche arrêtée par forfait ; `next_first_player` vaut `null` si la partie se termine |
-| `GameEnded` | `{ "winner": player_id, "reason": "challenges_won"\|"last_survivor" }` | public | Entrée en `GAME_END` |
+| `GameEnded` | `{ "winner": player_id \| null, "reason": "challenges_won"\|"last_survivor"\|"draw" }` | public | Entrée en `GAME_END` (`winner: null` et `reason: "draw"` en cas d'élimination simultanée de tous les survivants) |
 
 **Garanties :**
 
