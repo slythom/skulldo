@@ -9,7 +9,7 @@ et le projet suit le [Semantic Versioning](https://semver.org/lang/fr/).
 
 ### Added
 
-- Initialisation du module Go `github.com/slythom/skulldo` (`go 1.26.12`).
+- Initialisation du module Go `github.com/slythom/skulldo` (`go 1.27.5`).
 - Arborescence `cmd/skulldo-server` et paquets `internal/` (`engine`, `protocol`, `view`, `lobby`, `session`, `store`, `mail`, `version`).
 - Squelette du serveur : écoute jeu `/ws` (réponse `501` en attendant le protocole), écoute d'administration `/healthz` et `/version`, logs JSON `slog`, arrêt propre sur `SIGINT`/`SIGTERM`.
 - Package `internal/version` pour la version et le commit de build.
@@ -22,3 +22,4 @@ et le projet suit le [Semantic Versioning](https://semver.org/lang/fr/).
 ### Changed
 
 - Modernisation Go : `slices.Contains`, `maps.Copy`, `min`, `range` sur entier, `reflect.TypeFor`/`Type.Fields`, migration de `math/rand` vers `math/rand/v2` et activation du linter `modernize`.
+- Passage à Go 1.27.5 et application de `go fix` (la CI suit `go.mod`).

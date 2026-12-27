@@ -49,8 +49,8 @@ func snapshot(g *Game) gameSnapshot {
 		Target:      g.Target,
 		SkullOwner:  copyPlayerID(g.SkullOwner),
 		LastChance:  LastChanceState{Status: g.LastChance.Status, Holder: copyPlayerID(g.LastChance.Holder)},
+		Players:     make([]Player, len(g.Players)),
 	}
-	s.Players = make([]Player, len(g.Players))
 	for i, p := range g.Players {
 		p.Hand = append([]Disc(nil), p.Hand...)
 		p.Stack = append([]Disc(nil), p.Stack...)
