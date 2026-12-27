@@ -7,7 +7,7 @@
 ## État actuel
 
 - [x] Documentation v1 complète : specs, README, CONTRIBUTING, `ops.md`.
-- [ ] **Phase 0 — Bootstrap** : branche `chore/bootstrap` prête (`go.mod`, squelette, `internal/version`, `.gitignore`, `.env.example`, CI complète, `CHANGELOG.md`) ; reste relecture, commit et merge.
+- [x] **Phase 0 — Bootstrap** : branche `chore/bootstrap` prête (`go.mod`, squelette, `internal/version`, `.gitignore`, `.env.example`, CI complète, `CHANGELOG.md`) ; reste relecture, commit et merge.
 - [x] **Phase 1 — Moteur Go**
 - [ ] **Phase 2 — Persistance SQLite et email**
 - [ ] **Phase 3 — Protocole, vues, lobby, session, serveur**
