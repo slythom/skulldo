@@ -8,7 +8,7 @@
 
 - [x] Documentation v1 complète : specs, README, CONTRIBUTING, `ops.md`.
 - [ ] **Phase 0 — Bootstrap** : branche `chore/bootstrap` prête (`go.mod`, squelette, `internal/version`, `.gitignore`, `.env.example`, CI complète, `CHANGELOG.md`) ; reste relecture, commit et merge.
-- [ ] **Phase 1 — Moteur Go**
+- [x] **Phase 1 — Moteur Go**
 - [ ] **Phase 2 — Persistance SQLite et email**
 - [ ] **Phase 3 — Protocole, vues, lobby, session, serveur**
 - [ ] **Phase 4 — Client Godot (Android d'abord)**
@@ -36,36 +36,36 @@
 
 ### 1.1 Modèle et types
 
-- [ ] Créer `internal/engine/skull.go` : `Game`, `Player`, `Disc`, `PlayerID`, `RulesConfig`, validation des règles fixes (`challenges_to_win = 2`, `lone_skull_elimination = true`, `double_elimination_first_player = next_after_challenger`).
-- [ ] Définir les erreurs typées : action illégale, acteur non attendu, arguments invalides.
-- [ ] Définir les états et sous-états (`states.go`) : `ROUND_PREP`, `PLACE_OR_CHALLENGE`, `BIDDING`, `REVEAL_OWN`, `REVEAL_OTHERS`, `PENALTY`, `LAST_CHANCE_OFFER`, `DESIGNATE_FIRST_PLAYER`, `GAME_END`, avec les données associées (bidding, challenger/target, revealed, penalty, last chance).
-- [ ] Définir les événements (`events.go`) correspondant au catalogue de `spec_protocole.md` §8.2.
-- [ ] Injecter une source aléatoire (premier joueur, mélange) pour des tests déterministes.
+- [x] Créer `internal/engine/skull.go` : `Game`, `Player`, `Disc`, `PlayerID`, `RulesConfig`, validation des règles fixes (`challenges_to_win = 2`, `lone_skull_elimination = true`, `double_elimination_first_player = next_after_challenger`).
+- [x] Définir les erreurs typées : action illégale, acteur non attendu, arguments invalides.
+- [x] Définir les états et sous-états (`states.go`) : `ROUND_PREP`, `PLACE_OR_CHALLENGE`, `BIDDING`, `REVEAL_OWN`, `REVEAL_OTHERS`, `PENALTY`, `LAST_CHANCE_OFFER`, `DESIGNATE_FIRST_PLAYER`, `GAME_END`, avec les données associées (bidding, challenger/target, revealed, penalty, last chance).
+- [x] Définir les événements (`events.go`) correspondant au catalogue de `spec_protocole.md` §8.2.
+- [x] Injecter une source aléatoire (premier joueur, mélange) pour des tests déterministes.
 
 ### 1.2 Transitions et actions
 
-- [ ] Implémenter `ROUND_PREP` : pose initiale simultanée, pose unique par joueur, passage à `PLACE_OR_CHALLENGE`.
-- [ ] Implémenter `PLACE_OR_CHALLENGE` : `PlaceDisc`, `StartChallenge`, main vide → `StartChallenge` obligatoire, joueur suivant, arrêt de la phase de pose.
-- [ ] Implémenter `BIDDING` : `Bid`, `Pass`, fin par enchère max ou extinction, jamais de Challenger manquant, `passed` définitif.
-- [ ] Implémenter `REVEAL_OWN` : ordre sommet→base, arrêt à `target`, épuisement de la pile → `REVEAL_OTHERS`.
-- [ ] Implémenter `REVEAL_OTHERS` : choix libre d'un adversaire avec disque caché, assertion défensive d'épuisement impossible.
-- [ ] Implémenter `PENALTY` 4.7a (crâne adverse, choix aveugle par le propriétaire), 4.7b (crâne propre, choix éclairé), 4.7c (vérifications d'élimination, premier joueur suivant), 4.7d.
-- [ ] Implémenter `LAST_CHANCE_OFFER` : `TakeLastChance`, `RefuseLastChance`, statut `available`/`in_use`/`consumed`, retour en main normal.
-- [ ] Implémenter `DESIGNATE_FIRST_PLAYER`.
-- [ ] Implémenter `ROUND_END` : récupération des disques, vérifications de victoire, premier joueur suivant, manche suivante.
-- [ ] Implémenter `GAME_END` : état terminal, `winner` et `end_reason`.
-- [ ] Implémenter l'action transverse `Forfeit` (`spec_moteur.md` §4.12) : élimination immédiate, retrait main + pile + tas rassemblé en `PENALTY`, manche continue ou `RoundEnded` `aborted`, pari impossible, `next_after_challenger`, dernier survivant, acteur déjà éliminé.
-- [ ] Implémenter la génération des `expected_actors` et des actions légales par état/acteur (bornes `n`, `k`, cibles, index, enum de disques).
-- [ ] Vérifier les cas limites : crâne solitaire, double élimination, ordre de résolution, `ROUND_END` après `Forfeit`.
+- [x] Implémenter `ROUND_PREP` : pose initiale simultanée, pose unique par joueur, passage à `PLACE_OR_CHALLENGE`.
+- [x] Implémenter `PLACE_OR_CHALLENGE` : `PlaceDisc`, `StartChallenge`, main vide → `StartChallenge` obligatoire, joueur suivant, arrêt de la phase de pose.
+- [x] Implémenter `BIDDING` : `Bid`, `Pass`, fin par enchère max ou extinction, jamais de Challenger manquant, `passed` définitif.
+- [x] Implémenter `REVEAL_OWN` : ordre sommet→base, arrêt à `target`, épuisement de la pile → `REVEAL_OTHERS`.
+- [x] Implémenter `REVEAL_OTHERS` : choix libre d'un adversaire avec disque caché, assertion défensive d'épuisement impossible.
+- [x] Implémenter `PENALTY` 4.7a (crâne adverse, choix aveugle par le propriétaire), 4.7b (crâne propre, choix éclairé), 4.7c (vérifications d'élimination, premier joueur suivant), 4.7d.
+- [x] Implémenter `LAST_CHANCE_OFFER` : `TakeLastChance`, `RefuseLastChance`, statut `available`/`in_use`/`consumed`, retour en main normal.
+- [x] Implémenter `DESIGNATE_FIRST_PLAYER`.
+- [x] Implémenter `ROUND_END` : récupération des disques, vérifications de victoire, premier joueur suivant, manche suivante.
+- [x] Implémenter `GAME_END` : état terminal, `winner` et `end_reason`.
+- [x] Implémenter l'action transverse `Forfeit` (`spec_moteur.md` §4.12) : élimination immédiate, retrait main + pile + tas rassemblé en `PENALTY`, manche continue ou `RoundEnded` `aborted`, pari impossible, `next_after_challenger`, dernier survivant, acteur déjà éliminé.
+- [x] Implémenter la génération des `expected_actors` et des actions légales par état/acteur (bornes `n`, `k`, cibles, index, enum de disques).
+- [x] Vérifier les cas limites : crâne solitaire, double élimination, ordre de résolution, `ROUND_END` après `Forfeit`.
 
 ### 1.3 Tests et invariants
 
-- [ ] Tests table-driven par état/action : actions légales, illégales, acteur non attendu, arguments invalides, rejet **sans mutation**.
-- [ ] Un test dédié par invariant `spec_moteur.md` §7 (1 à 11), nommés selon `spec_tests.md` §5.
-- [ ] Tests de propriétés `rapid` : `TestEngine_InvariantsHold`, `TestEngine_IllegalActionDoesNotMutate`, `TestEngine_Terminates`, `TestEngine_EventsSequence`, *stateful testing*.
-- [ ] Fuzzing `FuzzEngineActionSequence` + seed corpus dans `testdata/fuzz/`.
-- [ ] Vérifier que `engine` n'importe que la stdlib et ne dépend ni du temps ni du réseau.
-- [ ] Atteindre le seuil de couverture moteur ≥ 95 % (invariants couverts à 100 %).
+- [x] Tests table-driven par état/action : actions légales, illégales, acteur non attendu, arguments invalides, rejet **sans mutation**.
+- [x] Un test dédié par invariant `spec_moteur.md` §7 (1 à 11), nommés selon `spec_tests.md` §5.
+- [x] Tests de propriétés `rapid` : `TestEngine_InvariantsHold`, `TestEngine_IllegalActionDoesNotMutate`, `TestEngine_Terminates`, `TestEngine_EventsSequence`, *stateful testing*.
+- [x] Fuzzing `FuzzEngineActionSequence` + seed corpus dans `testdata/fuzz/`.
+- [x] Vérifier que `engine` n'importe que la stdlib et ne dépend ni du temps ni du réseau.
+- [x] Atteindre le seuil de couverture moteur ≥ 95 % (invariants couverts à 100 %).
 
 **Gate :** `go test ./internal/engine/... -race` vert, propriétés et fuzzing passent, couverture ≥ 95 %, `go vet`/lint verts.
 
