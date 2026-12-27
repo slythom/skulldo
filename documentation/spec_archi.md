@@ -68,6 +68,7 @@ internal/
   view/                 # filtrage par joueur (information cachée §1.4)
   store/                # persistance SQLite (comptes, jetons — spec_persistance.md)
   mail/                 # envoi SMTP des emails de réinitialisation
+  version/              # version et commit de build (ldflags)
   testutil/             # helpers de test uniquement (horloge, SMTP, WS, scénarios)
   server/               # tests E2E uniquement (httptest + clients WebSocket)
 ```

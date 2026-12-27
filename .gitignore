@@ -1,0 +1,28 @@
+# Go
+/bin/
+/dist/
+*.exe
+*.test
+*.out
+coverage.out
+cover-*.out
+
+# Local configuration and data
+.env
+.env.*
+!.env.example
+/data/
+*.db
+*.db-wal
+*.db-shm
+
+# Generated reports
+TEST_REPORT.md
+
+# Editors / OS
+.idea/
+.vscode/
+.DS_Store
+
+# Godot (client, phase ultérieure)
+/client/.godot/
