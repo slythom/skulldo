@@ -2,9 +2,11 @@ package store
 
 import (
 	"context"
+	cryptorand "crypto/rand"
 	"database/sql"
 	"errors"
 	"fmt"
+	"io"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -15,32 +17,106 @@ import (
 )
 
 const (
-	DefaultPath         = "./data/skulldo.db"
-	DefaultBusyTimeout  = 5 * time.Second
-	DefaultMaxOpenConns = 4
-	DefaultMaxIdleConns = 4
+	DefaultPath             = "./data/skulldo.db"
+	DefaultBusyTimeout      = 5 * time.Second
+	DefaultMaxOpenConns     = 4
+	DefaultMaxIdleConns     = 4
+	DefaultSessionTTL       = 30 * 24 * time.Hour
+	DefaultPasswordResetTTL = time.Hour
+	cleanupRetention        = 7 * 24 * time.Hour
 )
 
+type Clock interface {
+	Now() time.Time
+}
+
+type ClockFunc func() time.Time
+
+func (f ClockFunc) Now() time.Time {
+	return f()
+}
+
+type systemClock struct{}
+
+func (systemClock) Now() time.Time {
+	return time.Now()
+}
+
+type Argon2Config struct {
+	MemoryKiB   uint32
+	Iterations  uint32
+	Parallelism uint8
+	SaltLength  uint32
+	KeyLength   uint32
+}
+
+func DefaultArgon2Config() Argon2Config {
+	return Argon2Config{
+		MemoryKiB:   65536,
+		Iterations:  3,
+		Parallelism: 2,
+		SaltLength:  16,
+		KeyLength:   32,
+	}
+}
+
+func (c Argon2Config) normalize() (Argon2Config, error) {
+	if c.MemoryKiB == 0 {
+		c.MemoryKiB = 65536
+	}
+	if c.Iterations == 0 {
+		c.Iterations = 3
+	}
+	if c.Parallelism == 0 {
+		c.Parallelism = 2
+	}
+	if c.SaltLength == 0 {
+		c.SaltLength = 16
+	}
+	if c.KeyLength == 0 {
+		c.KeyLength = 32
+	}
+	if c.MemoryKiB < 8*uint32(c.Parallelism) {
+		return c, fmt.Errorf("%w: argon2 memory must be at least 8 KiB per parallelism lane", ErrInvalidConfig)
+	}
+	return c, nil
+}
+
 type Config struct {
-	Path         string
-	BusyTimeout  time.Duration
-	MaxOpenConns int
-	MaxIdleConns int
+	Path             string
+	BusyTimeout      time.Duration
+	MaxOpenConns     int
+	MaxIdleConns     int
+	Clock            Clock
+	Random           io.Reader
+	Argon2           Argon2Config
+	SessionTTL       time.Duration
+	PasswordResetTTL time.Duration
 }
 
 func DefaultConfig() Config {
 	return Config{
-		Path:         DefaultPath,
-		BusyTimeout:  DefaultBusyTimeout,
-		MaxOpenConns: DefaultMaxOpenConns,
-		MaxIdleConns: DefaultMaxIdleConns,
+		Path:             DefaultPath,
+		BusyTimeout:      DefaultBusyTimeout,
+		MaxOpenConns:     DefaultMaxOpenConns,
+		MaxIdleConns:     DefaultMaxIdleConns,
+		Clock:            systemClock{},
+		Random:           cryptorand.Reader,
+		Argon2:           DefaultArgon2Config(),
+		SessionTTL:       DefaultSessionTTL,
+		PasswordResetTTL: DefaultPasswordResetTTL,
 	}
 }
 
 var ErrInvalidConfig = errors.New("store: invalid config")
 
 type Store struct {
-	db *sql.DB
+	db               *sql.DB
+	now              func() time.Time
+	random           io.Reader
+	argon2           Argon2Config
+	sessionTTL       time.Duration
+	passwordResetTTL time.Duration
 }
 
 func Open(ctx context.Context, cfg Config) (*Store, error) {
@@ -52,7 +128,14 @@ func Open(ctx context.Context, cfg Config) (*Store, error) {
 	if err != nil {
 		return nil, err
 	}
-	s := &Store{db: db}
+	s := &Store{
+		db:               db,
+		now:              cfg.Clock.Now,
+		random:           cfg.Random,
+		argon2:           cfg.Argon2,
+		sessionTTL:       cfg.SessionTTL,
+		passwordResetTTL: cfg.PasswordResetTTL,
+	}
 	if err := s.migrate(ctx); err != nil {
 		_ = db.Close()
 		return nil, err
@@ -96,6 +179,23 @@ func normalizeConfig(cfg Config) (Config, error) {
 	}
 	if cfg.MaxIdleConns > cfg.MaxOpenConns {
 		cfg.MaxIdleConns = cfg.MaxOpenConns
+	}
+	if cfg.Clock == nil {
+		cfg.Clock = systemClock{}
+	}
+	if cfg.Random == nil {
+		cfg.Random = cryptorand.Reader
+	}
+	argon2Cfg, err := cfg.Argon2.normalize()
+	if err != nil {
+		return cfg, err
+	}
+	cfg.Argon2 = argon2Cfg
+	if cfg.SessionTTL <= 0 {
+		cfg.SessionTTL = DefaultSessionTTL
+	}
+	if cfg.PasswordResetTTL <= 0 {
+		cfg.PasswordResetTTL = DefaultPasswordResetTTL
 	}
 	return cfg, nil
 }

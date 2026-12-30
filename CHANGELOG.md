@@ -20,6 +20,9 @@ et le projet suit le [Semantic Versioning](https://semver.org/lang/fr/).
 - Spécifications mises à jour pour le cas `draw` (élimination simultanée de tous les survivants) et le dernier survivant en attente de `LAST_CHANCE_OFFER`.
 - Socle de persistance SQLite `internal/store` : ouverture `modernc.org/sqlite` avec pragmas WAL/foreign_keys/busy_timeout, pool configurable, fichier et dossier aux permissions restrictives (`0600`/`0700`), migrations embarquées transactionnelles (`embed.FS`, `schema_migrations`) et migration initiale `0001_init.sql` (`accounts`, `sessions`, `password_reset_tokens`, index).
 - Tests du socle SQLite : pragmas, permissions, chemin par défaut, contraintes/`ON DELETE CASCADE`, persistance après réouverture, rollback des migrations en échec, versions inconnues et couverture `store` ≥ 85 %.
+- Comptes et authentification dans `internal/store` : validation/normalisation pseudo, email et mot de passe, hachage Argon2id au format PHC, inscription transactionnelle, login par pseudo ou email, erreurs typées (`USERNAME_TAKEN`, `EMAIL_TAKEN`, `INVALID_CREDENTIALS`).
+- Sessions et réinitialisation dans `internal/store` : jetons opaques 256 bits stockés en SHA-256, expiration glissante 30 jours, `logout`, révocation globale, nettoyage des lignes anciennes, jetons de réinitialisation à usage unique valables 1 h, révocation des jetons précédents et transaction de reset.
+- Configuration de persistance injectable : horloge, source aléatoire, paramètres Argon2id, TTL de session et de réinitialisation ; tests de concurrence, d'expiration, de persistance après réouverture et de requêtes paramétrées.
 
 ### Changed
 
