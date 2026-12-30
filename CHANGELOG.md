@@ -23,6 +23,9 @@ et le projet suit le [Semantic Versioning](https://semver.org/lang/fr/).
 - Comptes et authentification dans `internal/store` : validation/normalisation pseudo, email et mot de passe, hachage Argon2id au format PHC, inscription transactionnelle, login par pseudo ou email, erreurs typées (`USERNAME_TAKEN`, `EMAIL_TAKEN`, `INVALID_CREDENTIALS`).
 - Sessions et réinitialisation dans `internal/store` : jetons opaques 256 bits stockés en SHA-256, expiration glissante 30 jours, `logout`, révocation globale, nettoyage des lignes anciennes, jetons de réinitialisation à usage unique valables 1 h, révocation des jetons précédents et transaction de reset.
 - Configuration de persistance injectable : horloge, source aléatoire, paramètres Argon2id, TTL de session et de réinitialisation ; tests de concurrence, d'expiration, de persistance après réouverture et de requêtes paramétrées.
+- Envoi SMTP direct `internal/mail` : modes `none`, `starttls` et `tls`, authentification `PLAIN`, timeout/contexte, email de réinitialisation avec lien optionnel `public_reset_url`, erreurs sans fuite de secrets.
+- Configuration typée `internal/config` : lecture des variables `SKULLDO_*`, valeurs par défaut de `ops.md`, validation fail-fast (adresses, durées, limites, Argon2, SMTP, rate limits).
+- Tests SMTP et configuration : faux serveur SMTP local (plain, STARTTLS, TLS implicite, auth, échecs), validation des défauts/overrides/erreurs de configuration, couverture `mail` ≥ 85 %.
 
 ### Changed
 
