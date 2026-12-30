@@ -117,6 +117,9 @@ func TestApplyMigrationsContinuesAndStopsOnFailure(t *testing.T) {
 		}
 		versions = append(versions, v)
 	}
+	if err := rows.Err(); err != nil {
+		t.Fatalf("iterate applied migrations: %v", err)
+	}
 	if len(versions) != 1 || versions[0] != 1 {
 		t.Fatalf("applied versions = %v, want [1]", versions)
 	}
