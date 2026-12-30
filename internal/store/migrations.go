@@ -30,7 +30,7 @@ func (s *Store) migrate(ctx context.Context) error {
 	if err != nil {
 		return fmt.Errorf("store: embedded migrations: %w", err)
 	}
-	return applyMigrations(ctx, s.db, sub, time.Now)
+	return applyMigrations(ctx, s.db, sub, s.now)
 }
 
 func loadMigrations(fsys fs.FS) ([]migration, error) {

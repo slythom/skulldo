@@ -82,20 +82,20 @@
 
 ### 2.2 Comptes, jetons, réinitialisation
 
-- [ ] Ajouter la dépendance `golang.org/x/crypto/argon2` (`go get`, `go mod tidy`).
-- [ ] Implémenter les comptes : création transactionnelle, unicité pseudo/email, normalisation, hash Argon2id PHC, vérification, login par pseudo ou email, mapping des erreurs (`USERNAME_TAKEN`, `EMAIL_TAKEN`, `INVALID_CREDENTIALS`).
-- [ ] Implémenter les sessions : génération 32 octets `base64url`, stockage SHA-256, validation + expiration glissante 30 jours, `logout` (jeton courant), révocation de toutes les sessions, nettoyage périodique.
-- [ ] Implémenter les jetons de réinitialisation : demande (révocation des précédents), validation 1 h, usage unique, transaction de reset (mot de passe + révocation sessions + autres jetons).
+- [x] Ajouter la dépendance `golang.org/x/crypto/argon2` (`go get`, `go mod tidy`).
+- [x] Implémenter les comptes : création transactionnelle, unicité pseudo/email, normalisation, hash Argon2id PHC, vérification, login par pseudo ou email, mapping des erreurs (`USERNAME_TAKEN`, `EMAIL_TAKEN`, `INVALID_CREDENTIALS`).
+- [x] Implémenter les sessions : génération 32 octets `base64url`, stockage SHA-256, validation + expiration glissante 30 jours, `logout` (jeton courant), révocation de toutes les sessions, nettoyage périodique.
+- [x] Implémenter les jetons de réinitialisation : demande (révocation des précédents), validation 1 h, usage unique, transaction de reset (mot de passe + révocation sessions + autres jetons).
 - [ ] Implémenter `internal/mail` : envoi SMTP direct configurable (host/port/TLS/from/timeout), email de réinitialisation, gestion d'erreur sans crash.
 - [ ] Ajouter la configuration typée (package dédié ou `internal/config`) : lecture `SKULLDO_*`, valeurs par défaut, validation fail-fast (aligné sur `ops.md` §2.1).
 
 ### 2.3 Tests persistance/email
 
 - [x] Tests avec base SQLite réelle dans `t.TempDir()` et migrations appliquées.
-- [ ] Tests unicité/concurrence (deux inscriptions simultanées, deux resets concurrents), persistance après réouverture.
-- [ ] Tests avec horloge injectée pour l'expiration glissante et les jetons de reset.
+- [x] Tests unicité/concurrence (deux inscriptions simultanées, deux resets concurrents), persistance après réouverture.
+- [x] Tests avec horloge injectée pour l'expiration glissante et les jetons de reset.
 - [ ] Faux serveur SMTP local : contenu de l'email, absence de mot de passe, échec SMTP.
-- [ ] Tests de requêtes paramétrées (pseudo/email avec caractères SQL).
+- [x] Tests de requêtes paramétrées (pseudo/email avec caractères SQL).
 - [ ] Atteindre le seuil de couverture `store`/`mail` ≥ 85 %.
 
 **Gate :** tests `store`/`mail` verts avec `-race`, couverture ≥ 85 %, migrations idempotentes, aucune donnée en clair.
