@@ -1,0 +1,9 @@
+{
+  "type": "error",
+  "id": "c-42",
+  "code": "ILLEGAL_ACTION",
+  "message": "illegal action",
+  "details": {
+    "state": "ROUND_PREP"
+  }
+}

@@ -26,6 +26,8 @@ et le projet suit le [Semantic Versioning](https://semver.org/lang/fr/).
 - Envoi SMTP direct `internal/mail` : modes `none`, `starttls` et `tls`, authentification `PLAIN`, timeout/contexte, email de réinitialisation avec lien optionnel `public_reset_url`, erreurs sans fuite de secrets.
 - Configuration typée `internal/config` : lecture des variables `SKULLDO_*`, valeurs par défaut de `ops.md`, validation fail-fast (adresses, durées, limites, Argon2, SMTP, rate limits).
 - Tests SMTP et configuration : faux serveur SMTP local (plain, STARTTLS, TLS implicite, auth, échecs), validation des défauts/overrides/erreurs de configuration, couverture `mail` ≥ 85 %.
+- Protocole réseau `internal/protocol` : enveloppes client/serveur, sérialisation/désérialisation JSON stricte, validation des arguments d’action et des règles partielles, corrélation `id`, catalogue d’événements et codes d’erreur, vues et messages de room.
+- Tests protocole : aller-retour de tous les messages/événements, erreurs de décodage, exemples JSON de `spec_protocole.md`, compatibilité ascendante, golden files et fuzzing `FuzzProtocolDecode` avec corpus, couverture ≥ 85 %.
 
 ### Changed
 

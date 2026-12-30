@@ -1,0 +1,10 @@
+{
+  "type": "event",
+  "seq": 7,
+  "event": {
+    "kind": "DiscRevealed",
+    "challenger": 1,
+    "owner": 2,
+    "disc": "skull"
+  }
+}

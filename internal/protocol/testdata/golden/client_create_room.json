@@ -1,0 +1,7 @@
+{
+  "type": "create_room",
+  "id": "c-3",
+  "rules": {
+    "last_chance_disc": true
+  }
+}

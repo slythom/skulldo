@@ -106,12 +106,12 @@
 
 ### 3.1 Protocole (`internal/protocol`)
 
-- [ ] Définir toutes les enveloppes client → serveur : `hello`, `register`, `login`, `logout`, `request_password_reset`, `reset_password`, `create_room`, `join_room`, `leave_room`, `update_room`, `kick_player`, `start_game`, `action`, `forfeit`, `ping`, `pong`.
-- [ ] Définir toutes les enveloppes serveur → client : `welcome`, `session`, `password_reset_requested`, `password_reset`, `room`, `room_left`, `view`, `event`, `error`, `ping`, `pong`.
-- [ ] Implémenter la sérialisation/désérialisation JSON, champs inconnus, validation des arguments, codes d'erreur, corrélation `id`, version `protocol: 1`.
-- [ ] Implémenter le catalogue d'événements et les séquences de `spec_protocole.md` §8.3.
-- [ ] Tests aller-retour pour chaque message, erreurs, exemples JSON de la spec, compatibilité ascendante.
-- [ ] Golden files pour les messages/vues/événements de référence.
+- [x] Définir toutes les enveloppes client → serveur : `hello`, `register`, `login`, `logout`, `request_password_reset`, `reset_password`, `create_room`, `join_room`, `leave_room`, `update_room`, `kick_player`, `start_game`, `action`, `forfeit`, `ping`, `pong`.
+- [x] Définir toutes les enveloppes serveur → client : `welcome`, `session`, `password_reset_requested`, `password_reset`, `room`, `room_left`, `view`, `event`, `error`, `ping`, `pong`.
+- [x] Implémenter la sérialisation/désérialisation JSON, champs inconnus, validation des arguments, codes d'erreur, corrélation `id`, version `protocol: 1`.
+- [x] Implémenter le catalogue d'événements et les séquences de `spec_protocole.md` §8.3.
+- [x] Tests aller-retour pour chaque message, erreurs, exemples JSON de la spec, compatibilité ascendante.
+- [x] Golden files pour les messages/vues/événements de référence.
 
 ### 3.2 Vues filtrées (`internal/view`)
 

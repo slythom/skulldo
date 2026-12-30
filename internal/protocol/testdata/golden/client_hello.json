@@ -1,0 +1,6 @@
+{
+  "type": "hello",
+  "id": "c-1",
+  "protocol": 1,
+  "token": "opaque-token"
+}
