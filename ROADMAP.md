@@ -9,7 +9,7 @@
 - [x] Documentation v1 complète : specs, README, CONTRIBUTING, `ops.md`.
 - [ ] **Phase 0 — Bootstrap** : branche `chore/bootstrap` prête (`go.mod`, squelette, `internal/version`, `.gitignore`, `.env.example`, CI complète, `CHANGELOG.md`) ; reste relecture, commit et merge.
 - [x] **Phase 1 — Moteur Go**
-- [ ] **Phase 2 — Persistance SQLite et email**
+- [x] **Phase 2 — Persistance SQLite et email**
 - [ ] **Phase 3 — Protocole, vues, lobby, session, serveur**
 - [ ] **Phase 4 — Client Godot (Android d'abord)**
 - [ ] **Phase 5 — Design/UX et assets**
@@ -86,17 +86,17 @@
 - [x] Implémenter les comptes : création transactionnelle, unicité pseudo/email, normalisation, hash Argon2id PHC, vérification, login par pseudo ou email, mapping des erreurs (`USERNAME_TAKEN`, `EMAIL_TAKEN`, `INVALID_CREDENTIALS`).
 - [x] Implémenter les sessions : génération 32 octets `base64url`, stockage SHA-256, validation + expiration glissante 30 jours, `logout` (jeton courant), révocation de toutes les sessions, nettoyage périodique.
 - [x] Implémenter les jetons de réinitialisation : demande (révocation des précédents), validation 1 h, usage unique, transaction de reset (mot de passe + révocation sessions + autres jetons).
-- [ ] Implémenter `internal/mail` : envoi SMTP direct configurable (host/port/TLS/from/timeout), email de réinitialisation, gestion d'erreur sans crash.
-- [ ] Ajouter la configuration typée (package dédié ou `internal/config`) : lecture `SKULLDO_*`, valeurs par défaut, validation fail-fast (aligné sur `ops.md` §2.1).
+- [x] Implémenter `internal/mail` : envoi SMTP direct configurable (host/port/TLS/from/timeout), email de réinitialisation, gestion d'erreur sans crash.
+- [x] Ajouter la configuration typée (package dédié ou `internal/config`) : lecture `SKULLDO_*`, valeurs par défaut, validation fail-fast (aligné sur `ops.md` §2.1).
 
 ### 2.3 Tests persistance/email
 
 - [x] Tests avec base SQLite réelle dans `t.TempDir()` et migrations appliquées.
 - [x] Tests unicité/concurrence (deux inscriptions simultanées, deux resets concurrents), persistance après réouverture.
 - [x] Tests avec horloge injectée pour l'expiration glissante et les jetons de reset.
-- [ ] Faux serveur SMTP local : contenu de l'email, absence de mot de passe, échec SMTP.
+- [x] Faux serveur SMTP local : contenu de l'email, absence de mot de passe, échec SMTP.
 - [x] Tests de requêtes paramétrées (pseudo/email avec caractères SQL).
-- [ ] Atteindre le seuil de couverture `store`/`mail` ≥ 85 %.
+- [x] Atteindre le seuil de couverture `store`/`mail` ≥ 85 %.
 
 **Gate :** tests `store`/`mail` verts avec `-race`, couverture ≥ 85 %, migrations idempotentes, aucune donnée en clair.
 
