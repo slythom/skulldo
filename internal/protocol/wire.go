@@ -2,7 +2,8 @@ package protocol
 
 import (
 	"bytes"
-	"encoding/json"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"fmt"
 	"strconv"
 	"unicode/utf8"
@@ -39,12 +40,12 @@ func marshalWithKey(key, value string, payload any) ([]byte, error) {
 	return out, nil
 }
 
-func decodeObject(data []byte) (map[string]json.RawMessage, error) {
+func decodeObject(data []byte) (map[string]jsontext.Value, error) {
 	trimmed := bytes.TrimSpace(data)
 	if len(trimmed) == 0 || trimmed[0] != '{' {
 		return nil, protocolError(CodeProtocolError, "message must be a JSON object")
 	}
-	var obj map[string]json.RawMessage
+	var obj map[string]jsontext.Value
 	if err := json.Unmarshal(trimmed, &obj); err != nil {
 		return nil, protocolError(CodeProtocolError, "invalid JSON: %v", err)
 	}
@@ -54,19 +55,19 @@ func decodeObject(data []byte) (map[string]json.RawMessage, error) {
 	return obj, nil
 }
 
-func decodeObjectRaw(raw json.RawMessage, code ErrorCode, name string) (map[string]json.RawMessage, error) {
+func decodeObjectRaw(raw jsontext.Value, code ErrorCode, name string) (map[string]jsontext.Value, error) {
 	trimmed := bytes.TrimSpace(raw)
 	if len(trimmed) == 0 || trimmed[0] != '{' {
 		return nil, protocolError(code, "%s must be a JSON object", name)
 	}
-	var obj map[string]json.RawMessage
+	var obj map[string]jsontext.Value
 	if err := json.Unmarshal(trimmed, &obj); err != nil || obj == nil {
 		return nil, protocolError(code, "%s must be a JSON object", name)
 	}
 	return obj, nil
 }
 
-func decodeStringRaw(raw json.RawMessage) (string, error) {
+func decodeStringRaw(raw jsontext.Value) (string, error) {
 	trimmed := bytes.TrimSpace(raw)
 	if len(trimmed) == 0 || trimmed[0] != '"' {
 		return "", fmt.Errorf("not a string")
@@ -78,7 +79,7 @@ func decodeStringRaw(raw json.RawMessage) (string, error) {
 	return value, nil
 }
 
-func decodeIntRaw(raw json.RawMessage) (int, error) {
+func decodeIntRaw(raw jsontext.Value) (int, error) {
 	trimmed := bytes.TrimSpace(raw)
 	if len(trimmed) == 0 || trimmed[0] == 'n' || trimmed[0] == '"' || trimmed[0] == '{' || trimmed[0] == '[' || trimmed[0] == 't' || trimmed[0] == 'f' {
 		return 0, fmt.Errorf("not an integer")
@@ -90,7 +91,7 @@ func decodeIntRaw(raw json.RawMessage) (int, error) {
 	return value, nil
 }
 
-func decodeBoolRaw(raw json.RawMessage) (bool, error) {
+func decodeBoolRaw(raw jsontext.Value) (bool, error) {
 	trimmed := bytes.TrimSpace(raw)
 	if len(trimmed) == 0 || (trimmed[0] != 't' && trimmed[0] != 'f') {
 		return false, fmt.Errorf("not a boolean")
@@ -102,7 +103,7 @@ func decodeBoolRaw(raw json.RawMessage) (bool, error) {
 	return value, nil
 }
 
-func requiredString(obj map[string]json.RawMessage, key string) (string, error) {
+func requiredString(obj map[string]jsontext.Value, key string) (string, error) {
 	raw, ok := obj[key]
 	if !ok {
 		return "", protocolError(CodeProtocolError, "missing required field %q", key)
@@ -114,7 +115,7 @@ func requiredString(obj map[string]json.RawMessage, key string) (string, error) 
 	return value, nil
 }
 
-func optionalString(obj map[string]json.RawMessage, key string) (string, error) {
+func optionalString(obj map[string]jsontext.Value, key string) (string, error) {
 	raw, ok := obj[key]
 	if !ok {
 		return "", nil
@@ -126,7 +127,7 @@ func optionalString(obj map[string]json.RawMessage, key string) (string, error) 
 	return value, nil
 }
 
-func requiredInt(obj map[string]json.RawMessage, key string) (int, error) {
+func requiredInt(obj map[string]jsontext.Value, key string) (int, error) {
 	raw, ok := obj[key]
 	if !ok {
 		return 0, protocolError(CodeProtocolError, "missing required field %q", key)
@@ -138,7 +139,7 @@ func requiredInt(obj map[string]json.RawMessage, key string) (int, error) {
 	return value, nil
 }
 
-func optionalIntPtr(obj map[string]json.RawMessage, key string) (*int, error) {
+func optionalIntPtr(obj map[string]jsontext.Value, key string) (*int, error) {
 	raw, ok := obj[key]
 	if !ok {
 		return nil, nil
@@ -150,7 +151,7 @@ func optionalIntPtr(obj map[string]json.RawMessage, key string) (*int, error) {
 	return &value, nil
 }
 
-func requiredNullableIntPtr(obj map[string]json.RawMessage, key string) (*int, error) {
+func requiredNullableIntPtr(obj map[string]jsontext.Value, key string) (*int, error) {
 	raw, ok := obj[key]
 	if !ok {
 		return nil, protocolError(CodeProtocolError, "missing required field %q", key)
@@ -166,7 +167,7 @@ func requiredNullableIntPtr(obj map[string]json.RawMessage, key string) (*int, e
 	return &value, nil
 }
 
-func optionalID(obj map[string]json.RawMessage) (string, error) {
+func optionalID(obj map[string]jsontext.Value) (string, error) {
 	raw, ok := obj["id"]
 	if !ok {
 		return "", nil
@@ -182,7 +183,7 @@ func optionalID(obj map[string]json.RawMessage) (string, error) {
 	return id, nil
 }
 
-func requireKeys(obj map[string]json.RawMessage, keys ...string) error {
+func requireKeys(obj map[string]jsontext.Value, keys ...string) error {
 	for _, key := range keys {
 		if _, ok := obj[key]; !ok {
 			return protocolError(CodeProtocolError, "missing required field %q", key)
@@ -191,7 +192,7 @@ func requireKeys(obj map[string]json.RawMessage, keys ...string) error {
 	return nil
 }
 
-func decodeArrayRaw(raw json.RawMessage, code ErrorCode, name string, dst any) error {
+func decodeArrayRaw(raw jsontext.Value, code ErrorCode, name string, dst any) error {
 	trimmed := bytes.TrimSpace(raw)
 	if len(trimmed) == 0 || trimmed[0] != '[' {
 		return protocolError(code, "%s must be an array", name)

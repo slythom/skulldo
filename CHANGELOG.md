@@ -36,3 +36,4 @@ et le projet suit le [Semantic Versioning](https://semver.org/lang/fr/).
 ### Fixed
 
 - Concurrence SQLite : ajout de `_txlock=immediate` au DSN pour sérialiser les transactions et éviter `SQLITE_BUSY` lors des resets concurrents ; `scripts/check-coverage.sh` affiche désormais la sortie de `go test` en cas d'échec.
+- Migration du protocole vers `encoding/json/v2` et `encoding/json/jsontext` (`jsontext.Value` à la place de `json.RawMessage`).

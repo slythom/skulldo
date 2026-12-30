@@ -1,7 +1,8 @@
 package protocol
 
 import (
-	"encoding/json"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
 )
 
 const (
@@ -19,7 +20,7 @@ const (
 	ActionDesignateFirstPlayer = "DesignateFirstPlayer"
 )
 
-func ValidateActionArgs(action string, args map[string]json.RawMessage) error {
+func ValidateActionArgs(action string, args map[string]jsontext.Value) error {
 	switch action {
 	case ActionPlaceInitialDisc, ActionPlaceDisc:
 		return validateDiscArg(action, args)
@@ -42,7 +43,7 @@ func ValidateActionArgs(action string, args map[string]json.RawMessage) error {
 	}
 }
 
-func validateNoArgs(action string, args map[string]json.RawMessage) error {
+func validateNoArgs(action string, args map[string]jsontext.Value) error {
 	if len(args) != 0 {
 		for key := range args {
 			return protocolError(CodeInvalidArgs, "%s does not accept argument %q", action, key)
@@ -51,7 +52,7 @@ func validateNoArgs(action string, args map[string]json.RawMessage) error {
 	return nil
 }
 
-func validateDiscArg(action string, args map[string]json.RawMessage) error {
+func validateDiscArg(action string, args map[string]jsontext.Value) error {
 	if err := validateOnlyArg(action, args, "disc"); err != nil {
 		return err
 	}
@@ -70,7 +71,7 @@ func validateDiscArg(action string, args map[string]json.RawMessage) error {
 	return nil
 }
 
-func validatePositiveIntArg(action string, args map[string]json.RawMessage, name string) error {
+func validatePositiveIntArg(action string, args map[string]jsontext.Value, name string) error {
 	if err := validateOnlyArg(action, args, name); err != nil {
 		return err
 	}
@@ -85,7 +86,7 @@ func validatePositiveIntArg(action string, args map[string]json.RawMessage, name
 	return nil
 }
 
-func validateNonNegativeIntArg(action string, args map[string]json.RawMessage, name string) error {
+func validateNonNegativeIntArg(action string, args map[string]jsontext.Value, name string) error {
 	if err := validateOnlyArg(action, args, name); err != nil {
 		return err
 	}
@@ -100,7 +101,7 @@ func validateNonNegativeIntArg(action string, args map[string]json.RawMessage, n
 	return nil
 }
 
-func validateOnlyArg(action string, args map[string]json.RawMessage, allowed string) error {
+func validateOnlyArg(action string, args map[string]jsontext.Value, allowed string) error {
 	for key := range args {
 		if key != allowed {
 			return protocolError(CodeInvalidArgs, "%s does not accept argument %q", action, key)
@@ -110,9 +111,9 @@ func validateOnlyArg(action string, args map[string]json.RawMessage, allowed str
 }
 
 type ActionMessage struct {
-	ID     string                     `json:"id,omitempty"`
-	Action string                     `json:"action"`
-	Args   map[string]json.RawMessage `json:"args,omitempty"`
+	ID     string                    `json:"id,omitempty"`
+	Action string                    `json:"action"`
+	Args   map[string]jsontext.Value `json:"args,omitempty"`
 }
 
 func (m ActionMessage) Type() string      { return TypeAction }
@@ -123,13 +124,13 @@ func (m ActionMessage) ValidateArgs() error {
 
 func (m ActionMessage) MarshalJSON() ([]byte, error) {
 	type wire struct {
-		Type   string                     `json:"type"`
-		ID     string                     `json:"id,omitempty"`
-		Action string                     `json:"action"`
-		Args   map[string]json.RawMessage `json:"args,omitempty"`
+		Type   string                    `json:"type"`
+		ID     string                    `json:"id,omitempty"`
+		Action string                    `json:"action"`
+		Args   map[string]jsontext.Value `json:"args,omitempty"`
 	}
 	if m.Args == nil {
-		m.Args = map[string]json.RawMessage{}
+		m.Args = map[string]jsontext.Value{}
 	}
 	return json.Marshal(wire{Type: TypeAction, ID: m.ID, Action: m.Action, Args: m.Args})
 }

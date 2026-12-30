@@ -1,7 +1,7 @@
 package protocol
 
 import (
-	"encoding/json"
+	"encoding/json/jsontext"
 )
 
 const DoubleEliminationNextAfterChallenger = "next_after_challenger"
@@ -29,7 +29,7 @@ func (p *RulesPatch) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-func decodeRulesPatch(raw json.RawMessage) (RulesPatch, error) {
+func decodeRulesPatch(raw jsontext.Value) (RulesPatch, error) {
 	obj, err := decodeObjectRaw(raw, CodeInvalidRules, "rules")
 	if err != nil {
 		return RulesPatch{}, err
@@ -77,7 +77,7 @@ func (p RulesPatch) Apply(base Rules) (Rules, error) {
 	return effective, nil
 }
 
-func decodeRules(raw json.RawMessage) (Rules, error) {
+func decodeRules(raw jsontext.Value) (Rules, error) {
 	obj, err := decodeObjectRaw(raw, CodeProtocolError, "rules")
 	if err != nil {
 		return Rules{}, err

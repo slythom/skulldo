@@ -1,7 +1,8 @@
 package protocol
 
 import (
-	"encoding/json"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
 )
 
 type Disc string
@@ -88,7 +89,7 @@ type ArgConstraint struct {
 	Max  *int  `json:"max,omitempty"`
 }
 
-func decodeView(raw json.RawMessage) (View, error) {
+func decodeView(raw jsontext.Value) (View, error) {
 	obj, err := decodeObjectRaw(raw, CodeProtocolError, "view")
 	if err != nil {
 		return View{}, err
@@ -134,7 +135,7 @@ func decodeView(raw json.RawMessage) (View, error) {
 	return view, nil
 }
 
-func validateTableView(raw json.RawMessage) error {
+func validateTableView(raw jsontext.Value) error {
 	obj, err := decodeObjectRaw(raw, CodeProtocolError, "table")
 	if err != nil {
 		return err
@@ -149,7 +150,7 @@ func validateTableView(raw json.RawMessage) error {
 	return requireKeys(lastChance, "enabled", "status", "holder")
 }
 
-func validateSelfView(raw json.RawMessage) error {
+func validateSelfView(raw jsontext.Value) error {
 	obj, err := decodeObjectRaw(raw, CodeProtocolError, "self")
 	if err != nil {
 		return err

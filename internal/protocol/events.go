@@ -2,7 +2,8 @@ package protocol
 
 import (
 	"bytes"
-	"encoding/json"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
 )
 
 type EventKind string
@@ -239,7 +240,7 @@ func (e GameEnded) MarshalJSON() ([]byte, error) {
 
 type UnknownEvent struct {
 	KindName EventKind
-	Raw      json.RawMessage
+	Raw      jsontext.Value
 }
 
 func (e UnknownEvent) Kind() EventKind { return e.KindName }
@@ -266,7 +267,7 @@ func (m EventMessage) MarshalJSON() ([]byte, error) {
 	return json.Marshal(wire{Type: TypeEvent, Seq: m.Seq, Event: m.Event})
 }
 
-func decodeEvent(raw json.RawMessage) (Event, error) {
+func decodeEvent(raw jsontext.Value) (Event, error) {
 	obj, err := decodeObjectRaw(raw, CodeProtocolError, "event")
 	if err != nil {
 		return nil, err
@@ -479,7 +480,7 @@ func decodeEvent(raw json.RawMessage) (Event, error) {
 	}
 }
 
-func decodeEventMessage(obj map[string]json.RawMessage) (ServerMessage, error) {
+func decodeEventMessage(obj map[string]jsontext.Value) (ServerMessage, error) {
 	seq, err := requiredInt(obj, "seq")
 	if err != nil {
 		return nil, err

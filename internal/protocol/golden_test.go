@@ -2,7 +2,8 @@ package protocol
 
 import (
 	"bytes"
-	"encoding/json"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"flag"
 	"os"
 	"path/filepath"
@@ -43,7 +44,7 @@ func TestGoldenMessages(t *testing.T) {
 		{"client_hello", Hello{ID: "c-1", Protocol: 1, Token: "opaque-token"}},
 		{"client_register", Register{ID: "c-2", Username: "alice", Email: "alice@example.com", Password: "correct-horse-battery"}},
 		{"client_create_room", CreateRoom{ID: "c-3", Rules: &RulesPatch{LastChanceDisc: new(true)}}},
-		{"client_action", ActionMessage{ID: "c-42", Action: ActionStartChallenge, Args: map[string]json.RawMessage{"n": json.RawMessage(`3`)}}},
+		{"client_action", ActionMessage{ID: "c-42", Action: ActionStartChallenge, Args: map[string]jsontext.Value{"n": jsontext.Value(`3`)}}},
 		{"server_welcome", Welcome{Protocol: 1, Account: &Account{Username: "alice", Email: "alice@example.com"}}},
 		{"server_session", Session{Account: &Account{Username: "alice", Email: "alice@example.com"}, Token: "opaque-token"}},
 		{"server_room", RoomMessage{Room: RoomView{
@@ -72,14 +73,14 @@ func TestGoldenMessages(t *testing.T) {
 			if err != nil {
 				t.Fatalf("json.Marshal() error = %v", err)
 			}
-			var pretty bytes.Buffer
-			if err := json.Indent(&pretty, raw, "", "  "); err != nil {
-				t.Fatalf("json.Indent() error = %v", err)
+			pretty := jsontext.Value(raw)
+			if err := pretty.Indent(jsontext.WithIndent("  ")); err != nil {
+				t.Fatalf("Indent() error = %v", err)
 			}
-			pretty.WriteByte('\n')
+			pretty = append(pretty, '\n')
 			path := filepath.Join("testdata", "golden", tc.name+".json")
 			if *updateGolden {
-				if err := os.WriteFile(path, pretty.Bytes(), 0o644); err != nil {
+				if err := os.WriteFile(path, pretty, 0o644); err != nil {
 					t.Fatalf("write golden %s: %v", path, err)
 				}
 				return
@@ -88,8 +89,8 @@ func TestGoldenMessages(t *testing.T) {
 			if err != nil {
 				t.Fatalf("read golden %s: %v", path, err)
 			}
-			if !bytes.Equal(pretty.Bytes(), want) {
-				t.Fatalf("golden mismatch for %s\n got:\n%s\nwant:\n%s", tc.name, pretty.Bytes(), want)
+			if !bytes.Equal(pretty, want) {
+				t.Fatalf("golden mismatch for %s\n got:\n%s\nwant:\n%s", tc.name, pretty, want)
 			}
 		})
 	}

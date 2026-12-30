@@ -2,7 +2,8 @@ package protocol
 
 import (
 	"bytes"
-	"encoding/json"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
 )
 
 const ProtocolVersion = 1
@@ -396,7 +397,7 @@ func (m ViewMessage) MarshalJSON() ([]byte, error) {
 
 type UnknownMessage struct {
 	TypeName string
-	Raw      json.RawMessage
+	Raw      jsontext.Value
 }
 
 func (m UnknownMessage) Type() string { return m.TypeName }
@@ -424,7 +425,7 @@ func DecodeClient(data []byte) (ClientMessage, error) {
 	return msg, nil
 }
 
-func decodeClientMessage(typ, id string, obj map[string]json.RawMessage) (ClientMessage, error) {
+func decodeClientMessage(typ, id string, obj map[string]jsontext.Value) (ClientMessage, error) {
 	switch typ {
 	case TypeHello:
 		protocolVersion, err := requiredInt(obj, "protocol")
@@ -523,7 +524,7 @@ func decodeClientMessage(typ, id string, obj map[string]json.RawMessage) (Client
 		if err != nil {
 			return nil, err
 		}
-		args := map[string]json.RawMessage{}
+		args := map[string]jsontext.Value{}
 		if raw, ok := obj["args"]; ok {
 			args, err = decodeObjectRaw(raw, CodeInvalidArgs, "args")
 			if err != nil {
@@ -649,7 +650,7 @@ func DecodeServer(data []byte) (ServerMessage, error) {
 	}
 }
 
-func requiredNullableAccount(obj map[string]json.RawMessage, key string) (*Account, error) {
+func requiredNullableAccount(obj map[string]jsontext.Value, key string) (*Account, error) {
 	raw, ok := obj[key]
 	if !ok {
 		return nil, protocolError(CodeProtocolError, "missing required field %q", key)
@@ -673,7 +674,7 @@ func requiredNullableAccount(obj map[string]json.RawMessage, key string) (*Accou
 	return &Account{Username: username, Email: email}, nil
 }
 
-func optionalDetails(obj map[string]json.RawMessage) (map[string]any, error) {
+func optionalDetails(obj map[string]jsontext.Value) (map[string]any, error) {
 	raw, ok := obj["details"]
 	if !ok {
 		return nil, nil
@@ -697,7 +698,7 @@ func optionalDetails(obj map[string]json.RawMessage) (map[string]any, error) {
 	return details, nil
 }
 
-func decodeRoom(raw json.RawMessage) (RoomView, error) {
+func decodeRoom(raw jsontext.Value) (RoomView, error) {
 	obj, err := decodeObjectRaw(raw, CodeProtocolError, "room")
 	if err != nil {
 		return RoomView{}, err
@@ -717,7 +718,7 @@ func decodeRoom(raw json.RawMessage) (RoomView, error) {
 	if err != nil {
 		return RoomView{}, err
 	}
-	var rawPlayers []json.RawMessage
+	var rawPlayers []jsontext.Value
 	if err := decodeArrayRaw(obj["players"], CodeProtocolError, "players", &rawPlayers); err != nil {
 		return RoomView{}, err
 	}

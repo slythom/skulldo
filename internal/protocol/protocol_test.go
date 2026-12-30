@@ -2,7 +2,8 @@ package protocol
 
 import (
 	"bytes"
-	"encoding/json"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"errors"
 	"os"
 	"reflect"
@@ -94,7 +95,7 @@ func TestClientMessageRoundTrip(t *testing.T) {
 		KickPlayer{ID: "c-13", PlayerID: 2},
 		StartGame{ID: "c-14"},
 		StartGame{ID: "c-15", FirstPlayer: new(1)},
-		ActionMessage{ID: "c-16", Action: ActionStartChallenge, Args: map[string]json.RawMessage{"n": json.RawMessage(`3`)}},
+		ActionMessage{ID: "c-16", Action: ActionStartChallenge, Args: map[string]jsontext.Value{"n": jsontext.Value(`3`)}},
 		ActionMessage{ID: "c-17", Action: ActionPass},
 		Forfeit{ID: "c-18"},
 		Ping{ID: "p-1"},
@@ -186,7 +187,7 @@ func TestServerMessageRoundTrip(t *testing.T) {
 		assertJSONEqual(t, mustMarshal(t, decoded), raw)
 	}
 
-	unknown := UnknownMessage{TypeName: "future_message", Raw: json.RawMessage(`{"type":"future_message","x":1}`)}
+	unknown := UnknownMessage{TypeName: "future_message", Raw: jsontext.Value(`{"type":"future_message","x":1}`)}
 	raw := mustMarshal(t, unknown)
 	decoded, err := DecodeServer(raw)
 	if err != nil {
@@ -284,25 +285,25 @@ func TestClientDecodeErrors(t *testing.T) {
 }
 
 func TestValidateActionArgs(t *testing.T) {
-	rawInt := func(n int) json.RawMessage { b, _ := json.Marshal(n); return b }
-	rawString := func(s string) json.RawMessage { b, _ := json.Marshal(s); return b }
+	rawInt := func(n int) jsontext.Value { b, _ := json.Marshal(n); return b }
+	rawString := func(s string) jsontext.Value { b, _ := json.Marshal(s); return b }
 
 	valid := []struct {
 		action string
-		args   map[string]json.RawMessage
+		args   map[string]jsontext.Value
 	}{
-		{ActionPlaceInitialDisc, map[string]json.RawMessage{"disc": rawString("flower")}},
-		{ActionPlaceDisc, map[string]json.RawMessage{"disc": rawString("last_chance")}},
-		{ActionStartChallenge, map[string]json.RawMessage{"n": rawInt(1)}},
-		{ActionBid, map[string]json.RawMessage{"k": rawInt(4)}},
+		{ActionPlaceInitialDisc, map[string]jsontext.Value{"disc": rawString("flower")}},
+		{ActionPlaceDisc, map[string]jsontext.Value{"disc": rawString("last_chance")}},
+		{ActionStartChallenge, map[string]jsontext.Value{"n": rawInt(1)}},
+		{ActionBid, map[string]jsontext.Value{"k": rawInt(4)}},
 		{ActionPass, nil},
-		{ActionRevealNextOwnDisc, map[string]json.RawMessage{}},
-		{ActionRevealOpponentDisc, map[string]json.RawMessage{"target": rawInt(0)}},
-		{ActionPickDiscToDiscard, map[string]json.RawMessage{"index": rawInt(0)}},
-		{ActionChooseDiscToDiscard, map[string]json.RawMessage{"disc": rawString("skull")}},
+		{ActionRevealNextOwnDisc, map[string]jsontext.Value{}},
+		{ActionRevealOpponentDisc, map[string]jsontext.Value{"target": rawInt(0)}},
+		{ActionPickDiscToDiscard, map[string]jsontext.Value{"index": rawInt(0)}},
+		{ActionChooseDiscToDiscard, map[string]jsontext.Value{"disc": rawString("skull")}},
 		{ActionTakeLastChance, nil},
 		{ActionRefuseLastChance, nil},
-		{ActionDesignateFirstPlayer, map[string]json.RawMessage{"player": rawInt(2)}},
+		{ActionDesignateFirstPlayer, map[string]jsontext.Value{"player": rawInt(2)}},
 	}
 	for _, tc := range valid {
 		if err := ValidateActionArgs(tc.action, tc.args); err != nil {
@@ -317,20 +318,20 @@ func TestValidateActionArgs(t *testing.T) {
 	invalid := []struct {
 		name     string
 		action   string
-		args     map[string]json.RawMessage
+		args     map[string]jsontext.Value
 		wantCode ErrorCode
 	}{
 		{"unknown action", "Nope", nil, CodeUnknownAction},
 		{"forfeit is not an action", "Forfeit", nil, CodeUnknownAction},
 		{"missing disc", ActionPlaceDisc, nil, CodeInvalidArgs},
-		{"invalid disc", ActionPlaceDisc, map[string]json.RawMessage{"disc": rawString("bogus")}, CodeInvalidArgs},
-		{"disc wrong type", ActionPlaceDisc, map[string]json.RawMessage{"disc": rawInt(1)}, CodeInvalidArgs},
-		{"extra arg", ActionPlaceDisc, map[string]json.RawMessage{"disc": rawString("flower"), "x": rawInt(1)}, CodeInvalidArgs},
-		{"start challenge zero", ActionStartChallenge, map[string]json.RawMessage{"n": rawInt(0)}, CodeInvalidArgs},
-		{"bid negative", ActionBid, map[string]json.RawMessage{"k": rawInt(-1)}, CodeInvalidArgs},
-		{"pass with args", ActionPass, map[string]json.RawMessage{"n": rawInt(1)}, CodeInvalidArgs},
-		{"target negative", ActionRevealOpponentDisc, map[string]json.RawMessage{"target": rawInt(-1)}, CodeInvalidArgs},
-		{"index wrong type", ActionPickDiscToDiscard, map[string]json.RawMessage{"index": rawString("0")}, CodeInvalidArgs},
+		{"invalid disc", ActionPlaceDisc, map[string]jsontext.Value{"disc": rawString("bogus")}, CodeInvalidArgs},
+		{"disc wrong type", ActionPlaceDisc, map[string]jsontext.Value{"disc": rawInt(1)}, CodeInvalidArgs},
+		{"extra arg", ActionPlaceDisc, map[string]jsontext.Value{"disc": rawString("flower"), "x": rawInt(1)}, CodeInvalidArgs},
+		{"start challenge zero", ActionStartChallenge, map[string]jsontext.Value{"n": rawInt(0)}, CodeInvalidArgs},
+		{"bid negative", ActionBid, map[string]jsontext.Value{"k": rawInt(-1)}, CodeInvalidArgs},
+		{"pass with args", ActionPass, map[string]jsontext.Value{"n": rawInt(1)}, CodeInvalidArgs},
+		{"target negative", ActionRevealOpponentDisc, map[string]jsontext.Value{"target": rawInt(-1)}, CodeInvalidArgs},
+		{"index wrong type", ActionPickDiscToDiscard, map[string]jsontext.Value{"index": rawString("0")}, CodeInvalidArgs},
 		{"choose missing disc", ActionChooseDiscToDiscard, nil, CodeInvalidArgs},
 		{"designate missing player", ActionDesignateFirstPlayer, nil, CodeInvalidArgs},
 	}
@@ -443,7 +444,7 @@ func TestDecodeSpecExamples(t *testing.T) {
 		if len(raw) == 0 || raw[0] != '{' {
 			continue
 		}
-		var obj map[string]json.RawMessage
+		var obj map[string]jsontext.Value
 		if err := json.Unmarshal(raw, &obj); err != nil {
 			t.Fatalf("spec JSON block %d invalid: %v\n%s", i, err, raw)
 		}

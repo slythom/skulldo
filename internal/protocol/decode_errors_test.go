@@ -1,7 +1,8 @@
 package protocol
 
 import (
-	"encoding/json"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"strings"
 	"testing"
 )
@@ -19,7 +20,7 @@ func TestEventKindsAndUnknownHelpers(t *testing.T) {
 			t.Errorf("%T.Kind() is empty", ev)
 		}
 	}
-	unknown := UnknownEvent{KindName: "Future", Raw: json.RawMessage(`{"kind":"Future"}`)}
+	unknown := UnknownEvent{KindName: "Future", Raw: jsontext.Value(`{"kind":"Future"}`)}
 	if unknown.Kind() != "Future" {
 		t.Fatalf("UnknownEvent.Kind() = %q", unknown.Kind())
 	}
@@ -217,7 +218,7 @@ func TestRulesPatchHelpers(t *testing.T) {
 	}
 
 	for _, raw := range []string{`[]`, `{}`, `{"last_chance_disc":"x","double_elimination_first_player":"next_after_challenger"}`, `{"last_chance_disc":false,"double_elimination_first_player":1}`, `{"last_chance_disc":false,"double_elimination_first_player":"other"}`} {
-		if _, err := decodeRules(json.RawMessage(raw)); err == nil {
+		if _, err := decodeRules(jsontext.Value(raw)); err == nil {
 			t.Errorf("decodeRules(%s) should fail", raw)
 		}
 	}
