@@ -2,7 +2,7 @@ package main
 
 import (
 	"context"
-	"encoding/json"
+	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -42,7 +42,12 @@ func run(logger *slog.Logger) error {
 	})
 	adminMux.HandleFunc("GET /version", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(version.Current())
+		payload, err := json.Marshal(version.Current())
+		if err != nil {
+			http.Error(w, "internal server error", http.StatusInternalServerError)
+			return
+		}
+		_, _ = w.Write(append(payload, '\n'))
 	})
 
 	gameServer := &http.Server{

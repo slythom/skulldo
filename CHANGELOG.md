@@ -29,6 +29,7 @@ et le projet suit le [Semantic Versioning](https://semver.org/lang/fr/).
 
 ### Changed
 
+- Migration des derniers usages JSON du serveur et de `version` vers `encoding/json/v2`.
 - Modernisation Go : `slices.Contains`, `maps.Copy`, `min`, `range` sur entier, `reflect.TypeFor`/`Type.Fields`, migration de `math/rand` vers `math/rand/v2` et activation du linter `modernize`.
 
 ### Fixed
