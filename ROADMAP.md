@@ -75,13 +75,14 @@
 
 ### 2.1 Base et migrations
 
-- [ ] Ajouter les dépendances `modernc.org/sqlite` et `golang.org/x/crypto/argon2` (`go get`, `go mod tidy`).
-- [ ] Créer `internal/store` : ouverture DB, DSN/pragmas (`WAL`, `foreign_keys`, `busy_timeout`), pool, permissions `0600`.
-- [ ] Mettre en place les migrations embarquées (`embed.FS`), `schema_migrations`, application transactionnelle au démarrage, échec bloquant.
-- [ ] Écrire la migration `0001_init.sql` : `accounts`, `sessions`, `password_reset_tokens`, index.
+- [x] Ajouter les dépendances `modernc.org/sqlite` (`go get`, `go mod tidy`).
+- [x] Créer `internal/store` : ouverture DB, DSN/pragmas (`WAL`, `foreign_keys`, `busy_timeout`), pool, permissions `0600`.
+- [x] Mettre en place les migrations embarquées (`embed.FS`), `schema_migrations`, application transactionnelle au démarrage, échec bloquant.
+- [x] Écrire la migration `0001_init.sql` : `accounts`, `sessions`, `password_reset_tokens`, index.
 
 ### 2.2 Comptes, jetons, réinitialisation
 
+- [ ] Ajouter la dépendance `golang.org/x/crypto/argon2` (`go get`, `go mod tidy`).
 - [ ] Implémenter les comptes : création transactionnelle, unicité pseudo/email, normalisation, hash Argon2id PHC, vérification, login par pseudo ou email, mapping des erreurs (`USERNAME_TAKEN`, `EMAIL_TAKEN`, `INVALID_CREDENTIALS`).
 - [ ] Implémenter les sessions : génération 32 octets `base64url`, stockage SHA-256, validation + expiration glissante 30 jours, `logout` (jeton courant), révocation de toutes les sessions, nettoyage périodique.
 - [ ] Implémenter les jetons de réinitialisation : demande (révocation des précédents), validation 1 h, usage unique, transaction de reset (mot de passe + révocation sessions + autres jetons).
@@ -90,7 +91,7 @@
 
 ### 2.3 Tests persistance/email
 
-- [ ] Tests avec base SQLite réelle dans `t.TempDir()` et migrations appliquées.
+- [x] Tests avec base SQLite réelle dans `t.TempDir()` et migrations appliquées.
 - [ ] Tests unicité/concurrence (deux inscriptions simultanées, deux resets concurrents), persistance après réouverture.
 - [ ] Tests avec horloge injectée pour l'expiration glissante et les jetons de reset.
 - [ ] Faux serveur SMTP local : contenu de l'email, absence de mot de passe, échec SMTP.
