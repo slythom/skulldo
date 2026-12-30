@@ -1,0 +1,157 @@
+package store
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"fmt"
+	"net/url"
+	"os"
+	"path/filepath"
+	"strings"
+	"time"
+
+	_ "modernc.org/sqlite"
+)
+
+const (
+	DefaultPath         = "./data/skulldo.db"
+	DefaultBusyTimeout  = 5 * time.Second
+	DefaultMaxOpenConns = 4
+	DefaultMaxIdleConns = 4
+)
+
+type Config struct {
+	Path         string
+	BusyTimeout  time.Duration
+	MaxOpenConns int
+	MaxIdleConns int
+}
+
+func DefaultConfig() Config {
+	return Config{
+		Path:         DefaultPath,
+		BusyTimeout:  DefaultBusyTimeout,
+		MaxOpenConns: DefaultMaxOpenConns,
+		MaxIdleConns: DefaultMaxIdleConns,
+	}
+}
+
+var ErrInvalidConfig = errors.New("store: invalid config")
+
+type Store struct {
+	db *sql.DB
+}
+
+func Open(ctx context.Context, cfg Config) (*Store, error) {
+	cfg, err := normalizeConfig(cfg)
+	if err != nil {
+		return nil, err
+	}
+	db, err := openDatabase(ctx, cfg)
+	if err != nil {
+		return nil, err
+	}
+	s := &Store{db: db}
+	if err := s.migrate(ctx); err != nil {
+		_ = db.Close()
+		return nil, err
+	}
+	return s, nil
+}
+
+func openDatabase(ctx context.Context, cfg Config) (*sql.DB, error) {
+	cfg, err := normalizeConfig(cfg)
+	if err != nil {
+		return nil, err
+	}
+	if err := prepareDatabaseFile(cfg.Path); err != nil {
+		return nil, fmt.Errorf("store: prepare database file: %w", err)
+	}
+	db, err := sql.Open("sqlite", buildDSN(cfg.Path, cfg.BusyTimeout))
+	if err != nil {
+		return nil, fmt.Errorf("store: open database: %w", err)
+	}
+	db.SetMaxOpenConns(cfg.MaxOpenConns)
+	db.SetMaxIdleConns(cfg.MaxIdleConns)
+	if err := db.PingContext(ctx); err != nil {
+		_ = db.Close()
+		return nil, fmt.Errorf("store: ping database: %w", err)
+	}
+	return db, nil
+}
+
+func normalizeConfig(cfg Config) (Config, error) {
+	if strings.TrimSpace(cfg.Path) == "" {
+		return cfg, fmt.Errorf("%w: database path is required", ErrInvalidConfig)
+	}
+	if cfg.BusyTimeout <= 0 {
+		cfg.BusyTimeout = DefaultBusyTimeout
+	}
+	if cfg.MaxOpenConns <= 0 {
+		cfg.MaxOpenConns = DefaultMaxOpenConns
+	}
+	if cfg.MaxIdleConns <= 0 {
+		cfg.MaxIdleConns = DefaultMaxIdleConns
+	}
+	if cfg.MaxIdleConns > cfg.MaxOpenConns {
+		cfg.MaxIdleConns = cfg.MaxOpenConns
+	}
+	return cfg, nil
+}
+
+func prepareDatabaseFile(path string) error {
+	dir := filepath.Dir(path)
+	if dir != "." {
+		if err := os.MkdirAll(dir, 0o700); err != nil {
+			return err
+		}
+	}
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_RDWR, 0o600)
+	if err != nil {
+		return err
+	}
+	if err := f.Close(); err != nil {
+		return err
+	}
+	return os.Chmod(path, 0o600)
+}
+
+func buildDSN(path string, busyTimeout time.Duration) string {
+	slashPath := filepath.ToSlash(path)
+	escapedPath := (&url.URL{Path: slashPath}).EscapedPath()
+	base := "file:" + escapedPath
+	if strings.HasPrefix(slashPath, "/") {
+		base = "file://" + escapedPath
+	}
+	q := url.Values{}
+	q.Add("_pragma", fmt.Sprintf("busy_timeout(%d)", busyTimeout.Milliseconds()))
+	q.Add("_pragma", "journal_mode(WAL)")
+	q.Add("_pragma", "foreign_keys(1)")
+	return base + "?" + q.Encode()
+}
+
+func (s *Store) Close() error {
+	if s == nil || s.db == nil {
+		return nil
+	}
+	return s.db.Close()
+}
+
+func (s *Store) PingContext(ctx context.Context) error {
+	if s == nil || s.db == nil {
+		return errors.New("store: database is not open")
+	}
+	return s.db.PingContext(ctx)
+}
+
+func (s *Store) SchemaVersion(ctx context.Context) (int, error) {
+	if s == nil || s.db == nil {
+		return 0, errors.New("store: database is not open")
+	}
+	var version int
+	if err := s.db.QueryRowContext(ctx, `SELECT COALESCE(MAX(version), 0) FROM schema_migrations`).Scan(&version); err != nil {
+		return 0, fmt.Errorf("store: read schema version: %w", err)
+	}
+	return version, nil
+}

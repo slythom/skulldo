@@ -9,7 +9,7 @@ et le projet suit le [Semantic Versioning](https://semver.org/lang/fr/).
 
 ### Added
 
-- Initialisation du module Go `github.com/slythom/skulldo` (`go 1.26.12`).
+- Initialisation du module Go `github.com/slythom/skulldo` (`go 1.27.5`).
 - Arborescence `cmd/skulldo-server` et paquets `internal/` (`engine`, `protocol`, `view`, `lobby`, `session`, `store`, `mail`, `version`).
 - Squelette du serveur : écoute jeu `/ws` (réponse `501` en attendant le protocole), écoute d'administration `/healthz` et `/version`, logs JSON `slog`, arrêt propre sur `SIGINT`/`SIGTERM`.
 - Package `internal/version` pour la version et le commit de build.
@@ -18,6 +18,8 @@ et le projet suit le [Semantic Versioning](https://semver.org/lang/fr/).
 - Moteur de jeu pur `internal/engine` : modèle, états, actions, événements, transitions complètes (pose, enchères, révélations, pénalité, dernière chance, désignation), forfait transverse, cas limites (crâne solitaire, double élimination, `draw`).
 - Tests du moteur : tests unitaires et table-driven, un test par invariant, propriétés `rapid` (invariants, non-mutation, terminaison, séquence d'événements, modèle stateful), fuzzing `FuzzEngineActionSequence` avec corpus, couverture ≥ 95 %.
 - Spécifications mises à jour pour le cas `draw` (élimination simultanée de tous les survivants) et le dernier survivant en attente de `LAST_CHANCE_OFFER`.
+- Socle de persistance SQLite `internal/store` : ouverture `modernc.org/sqlite` avec pragmas WAL/foreign_keys/busy_timeout, pool configurable, fichier et dossier aux permissions restrictives (`0600`/`0700`), migrations embarquées transactionnelles (`embed.FS`, `schema_migrations`) et migration initiale `0001_init.sql` (`accounts`, `sessions`, `password_reset_tokens`, index).
+- Tests du socle SQLite : pragmas, permissions, chemin par défaut, contraintes/`ON DELETE CASCADE`, persistance après réouverture, rollback des migrations en échec, versions inconnues et couverture `store` ≥ 85 %.
 
 ### Changed
 
