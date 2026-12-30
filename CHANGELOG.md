@@ -27,3 +27,7 @@ et le projet suit le [Semantic Versioning](https://semver.org/lang/fr/).
 ### Changed
 
 - Modernisation Go : `slices.Contains`, `maps.Copy`, `min`, `range` sur entier, `reflect.TypeFor`/`Type.Fields`, migration de `math/rand` vers `math/rand/v2` et activation du linter `modernize`.
+
+### Fixed
+
+- Concurrence SQLite : ajout de `_txlock=immediate` au DSN pour sérialiser les transactions et éviter `SQLITE_BUSY` lors des resets concurrents ; `scripts/check-coverage.sh` affiche désormais la sortie de `go test` en cas d'échec.

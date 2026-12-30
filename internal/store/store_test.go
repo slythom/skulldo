@@ -346,6 +346,9 @@ func TestBuildDSN(t *testing.T) {
 	if !strings.Contains(dsn, "journal_mode%28WAL%29") || !strings.Contains(dsn, "foreign_keys%281%29") {
 		t.Fatalf("dsn missing pragmas: %q", dsn)
 	}
+	if !strings.Contains(dsn, "_txlock=immediate") {
+		t.Fatalf("dsn missing _txlock=immediate: %q", dsn)
+	}
 
 	relative := buildDSN("./data/skulldo.db", DefaultBusyTimeout)
 	if !strings.HasPrefix(relative, "file:./data/skulldo.db?") {

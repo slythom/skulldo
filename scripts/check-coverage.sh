@@ -31,7 +31,10 @@ for pkg in engine protocol view lobby session store mail; do
   fi
 
   profile="$tmpdir/$pkg.out"
-  go test "./$dir/..." -coverprofile="$profile" -count=1 >/dev/null
+  if ! test_output="$(go test "./$dir/..." -coverprofile="$profile" -count=1 2>&1)"; then
+    echo "$test_output" >&2
+    exit 1
+  fi
   total="$(go tool cover -func="$profile" | awk '/^total:/ {gsub("%", "", $3); print $3}')"
   threshold="${thresholds[$pkg]}"
 

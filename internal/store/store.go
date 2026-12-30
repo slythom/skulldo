@@ -228,6 +228,7 @@ func buildDSN(path string, busyTimeout time.Duration) string {
 	q.Add("_pragma", fmt.Sprintf("busy_timeout(%d)", busyTimeout.Milliseconds()))
 	q.Add("_pragma", "journal_mode(WAL)")
 	q.Add("_pragma", "foreign_keys(1)")
+	q.Set("_txlock", "immediate")
 	return base + "?" + q.Encode()
 }
 
