@@ -122,10 +122,10 @@
 
 ### 3.3 Lobby (`internal/lobby`)
 
-- [ ] Implémenter le modèle de room : code à 6 caractères, hôte, sièges, règles effectives, présence.
-- [ ] Implémenter `create_room`, `join_room`, `leave_room`, `kick_player`, `update_room` (fusion partielle `RulesConfig`, clés inconnues rejetées), transfert d'hôte, renumérotation des `id`.
-- [ ] Implémenter les conditions de `start_game` (hôte, 3–6 joueurs, tous connectés, `first_player` optionnel).
-- [ ] Tests des opérations lobby, des erreurs (`ROOM_*`, `NOT_HOST`, `INVALID_RULES`, `PLAYERS_DISCONNECTED`, `SERVER_BUSY`), couverture ≥ 85 %.
+- [x] Implémenter le modèle de room : code à 6 caractères, hôte, sièges, règles effectives, présence.
+- [x] Implémenter `create_room`, `join_room`, `leave_room`, `kick_player`, `update_room` (fusion partielle `RulesConfig`, clés inconnues rejetées), transfert d'hôte, renumérotation des `id`.
+- [x] Implémenter les conditions de `start_game` (hôte, 3–6 joueurs, tous connectés, `first_player` optionnel).
+- [x] Tests des opérations lobby, des erreurs (`ROOM_*`, `NOT_HOST`, `INVALID_RULES`, `PLAYERS_DISCONNECTED`, `SERVER_BUSY`), couverture ≥ 85 %.
 
 ### 3.4 Session (`internal/session`)
 
