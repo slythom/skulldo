@@ -1,0 +1,72 @@
+{
+  "state": "PENALTY",
+  "round_number": 1,
+  "first_player": 0,
+  "expected_actors": [
+    2
+  ],
+  "winner": null,
+  "end_reason": null,
+  "players": [
+    {
+      "id": 0,
+      "username": "alice",
+      "eliminated": false,
+      "mat_flipped": false,
+      "challenges_won": 0,
+      "stack_count": 2,
+      "hand_count": 1
+    },
+    {
+      "id": 1,
+      "username": "bob",
+      "eliminated": false,
+      "mat_flipped": false,
+      "challenges_won": 0,
+      "stack_count": 0,
+      "hand_count": 3
+    },
+    {
+      "id": 2,
+      "username": "carol",
+      "eliminated": false,
+      "mat_flipped": false,
+      "challenges_won": 0,
+      "stack_count": 1,
+      "hand_count": 3
+    }
+  ],
+  "table": {
+    "total_discs_on_mats": 3,
+    "challenger": 1,
+    "target": 4,
+    "revealed": [
+      {
+        "player": 1,
+        "disc": "flower"
+      },
+      {
+        "player": 2,
+        "disc": "skull"
+      }
+    ],
+    "bidding": null,
+    "penalty": {
+      "skull_owner": 2,
+      "chooser": 2,
+      "spread_count": 3
+    },
+    "last_chance": {
+      "enabled": false,
+      "status": "disabled",
+      "holder": null
+    }
+  },
+  "self": {
+    "player_id": 1,
+    "hand": [
+      "flower"
+    ],
+    "legal_actions": []
+  }
+}

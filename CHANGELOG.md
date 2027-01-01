@@ -28,6 +28,8 @@ et le projet suit le [Semantic Versioning](https://semver.org/lang/fr/).
 - Tests SMTP et configuration : faux serveur SMTP local (plain, STARTTLS, TLS implicite, auth, échecs), validation des défauts/overrides/erreurs de configuration, couverture `mail` ≥ 85 %.
 - Protocole réseau `internal/protocol` : enveloppes client/serveur, sérialisation/désérialisation JSON stricte, validation des arguments d’action et des règles partielles, corrélation `id`, catalogue d’événements et codes d’erreur, vues et messages de room.
 - Tests protocole : aller-retour de tous les messages/événements, erreurs de décodage, exemples JSON de `spec_protocole.md`, compatibilité ascendante, golden files et fuzzing `FuzzProtocolDecode` avec corpus, couverture ≥ 85 %.
+- Vues filtrées `internal/view` : construction des `protocol.View` depuis `engine.Game` (compteurs, table par état, `self.hand`, `legal_actions` structurées), filtrage des événements avec `DiscDiscarded.disc` privé au Challenger.
+- Tests de vues : tous les états, actions légales, visibilité/main selon `PENALTY`, non-fuite d’information cachée, golden files et couverture ≥ 85 %.
 
 ### Changed
 

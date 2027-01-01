@@ -1,0 +1,55 @@
+{
+  "state": "GAME_END",
+  "round_number": 4,
+  "first_player": 1,
+  "expected_actors": [],
+  "winner": null,
+  "end_reason": "draw",
+  "players": [
+    {
+      "id": 0,
+      "username": "alice",
+      "eliminated": true,
+      "mat_flipped": false,
+      "challenges_won": 0,
+      "stack_count": 0,
+      "hand_count": 0
+    },
+    {
+      "id": 1,
+      "username": "bob",
+      "eliminated": false,
+      "mat_flipped": true,
+      "challenges_won": 2,
+      "stack_count": 0,
+      "hand_count": 2
+    },
+    {
+      "id": 2,
+      "username": "carol",
+      "eliminated": false,
+      "mat_flipped": true,
+      "challenges_won": 1,
+      "stack_count": 0,
+      "hand_count": 3
+    }
+  ],
+  "table": {
+    "total_discs_on_mats": 0,
+    "challenger": null,
+    "target": null,
+    "revealed": [],
+    "bidding": null,
+    "penalty": null,
+    "last_chance": {
+      "enabled": false,
+      "status": "disabled",
+      "holder": null
+    }
+  },
+  "self": {
+    "player_id": 0,
+    "hand": [],
+    "legal_actions": []
+  }
+}

@@ -1,0 +1,75 @@
+{
+  "state": "LAST_CHANCE_OFFER",
+  "round_number": 1,
+  "first_player": 0,
+  "expected_actors": [
+    1
+  ],
+  "winner": null,
+  "end_reason": null,
+  "players": [
+    {
+      "id": 0,
+      "username": "alice",
+      "eliminated": false,
+      "mat_flipped": false,
+      "challenges_won": 0,
+      "stack_count": 1,
+      "hand_count": 3
+    },
+    {
+      "id": 1,
+      "username": "bob",
+      "eliminated": false,
+      "mat_flipped": false,
+      "challenges_won": 0,
+      "stack_count": 0,
+      "hand_count": 0
+    },
+    {
+      "id": 2,
+      "username": "carol",
+      "eliminated": false,
+      "mat_flipped": false,
+      "challenges_won": 0,
+      "stack_count": 1,
+      "hand_count": 3
+    }
+  ],
+  "table": {
+    "total_discs_on_mats": 2,
+    "challenger": 1,
+    "target": 3,
+    "revealed": [
+      {
+        "player": 1,
+        "disc": "flower"
+      },
+      {
+        "player": 2,
+        "disc": "skull"
+      }
+    ],
+    "bidding": null,
+    "penalty": null,
+    "last_chance": {
+      "enabled": true,
+      "status": "available",
+      "holder": null
+    }
+  },
+  "self": {
+    "player_id": 1,
+    "hand": [],
+    "legal_actions": [
+      {
+        "action": "TakeLastChance",
+        "args": {}
+      },
+      {
+        "action": "RefuseLastChance",
+        "args": {}
+      }
+    ]
+  }
+}

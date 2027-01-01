@@ -1,0 +1,81 @@
+{
+  "state": "REVEAL_OTHERS",
+  "round_number": 1,
+  "first_player": 0,
+  "expected_actors": [
+    1
+  ],
+  "winner": null,
+  "end_reason": null,
+  "players": [
+    {
+      "id": 0,
+      "username": "alice",
+      "eliminated": false,
+      "mat_flipped": false,
+      "challenges_won": 0,
+      "stack_count": 2,
+      "hand_count": 2
+    },
+    {
+      "id": 1,
+      "username": "bob",
+      "eliminated": false,
+      "mat_flipped": false,
+      "challenges_won": 0,
+      "stack_count": 2,
+      "hand_count": 2
+    },
+    {
+      "id": 2,
+      "username": "carol",
+      "eliminated": false,
+      "mat_flipped": false,
+      "challenges_won": 0,
+      "stack_count": 1,
+      "hand_count": 3
+    }
+  ],
+  "table": {
+    "total_discs_on_mats": 5,
+    "challenger": 1,
+    "target": 4,
+    "revealed": [
+      {
+        "player": 1,
+        "disc": "flower"
+      },
+      {
+        "player": 1,
+        "disc": "flower"
+      }
+    ],
+    "bidding": null,
+    "penalty": null,
+    "last_chance": {
+      "enabled": false,
+      "status": "disabled",
+      "holder": null
+    }
+  },
+  "self": {
+    "player_id": 1,
+    "hand": [
+      "flower",
+      "skull"
+    ],
+    "legal_actions": [
+      {
+        "action": "RevealOpponentDisc",
+        "args": {
+          "target": {
+            "enum": [
+              0,
+              2
+            ]
+          }
+        }
+      }
+    ]
+  }
+}
