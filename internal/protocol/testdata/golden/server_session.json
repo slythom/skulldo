@@ -1,0 +1,8 @@
+{
+  "type": "session",
+  "account": {
+    "username": "alice",
+    "email": "alice@example.com"
+  },
+  "token": "opaque-token"
+}

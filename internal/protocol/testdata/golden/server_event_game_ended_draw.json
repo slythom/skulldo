@@ -1,0 +1,9 @@
+{
+  "type": "event",
+  "seq": 38,
+  "event": {
+    "kind": "GameEnded",
+    "winner": null,
+    "reason": "draw"
+  }
+}

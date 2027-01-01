@@ -1,0 +1,8 @@
+{
+  "type": "event",
+  "seq": 12,
+  "event": {
+    "kind": "DiscDiscarded",
+    "player": 1
+  }
+}

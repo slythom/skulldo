@@ -1,0 +1,8 @@
+{
+  "type": "action",
+  "id": "c-42",
+  "action": "StartChallenge",
+  "args": {
+    "n": 3
+  }
+}

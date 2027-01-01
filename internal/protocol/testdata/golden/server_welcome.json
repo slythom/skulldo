@@ -1,0 +1,8 @@
+{
+  "type": "welcome",
+  "protocol": 1,
+  "account": {
+    "username": "alice",
+    "email": "alice@example.com"
+  }
+}

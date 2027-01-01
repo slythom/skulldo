@@ -1,0 +1,7 @@
+{
+  "type": "register",
+  "id": "c-2",
+  "username": "alice",
+  "email": "alice@example.com",
+  "password": "correct-horse-battery"
+}

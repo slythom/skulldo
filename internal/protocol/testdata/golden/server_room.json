@@ -1,0 +1,24 @@
+{
+  "type": "room",
+  "room": {
+    "code": "K7M2QX",
+    "state": "LOBBY",
+    "host": 0,
+    "players": [
+      {
+        "id": 0,
+        "username": "alice",
+        "connected": true
+      },
+      {
+        "id": 1,
+        "username": "bob",
+        "connected": true
+      }
+    ],
+    "rules": {
+      "last_chance_disc": false,
+      "double_elimination_first_player": "next_after_challenger"
+    }
+  }
+}
