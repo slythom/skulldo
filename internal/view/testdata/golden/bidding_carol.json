@@ -1,0 +1,81 @@
+{
+  "state": "BIDDING",
+  "round_number": 1,
+  "first_player": 0,
+  "expected_actors": [
+    2
+  ],
+  "winner": null,
+  "end_reason": null,
+  "players": [
+    {
+      "id": 0,
+      "username": "alice",
+      "eliminated": false,
+      "mat_flipped": false,
+      "challenges_won": 0,
+      "stack_count": 2,
+      "hand_count": 2
+    },
+    {
+      "id": 1,
+      "username": "bob",
+      "eliminated": false,
+      "mat_flipped": false,
+      "challenges_won": 0,
+      "stack_count": 2,
+      "hand_count": 2
+    },
+    {
+      "id": 2,
+      "username": "carol",
+      "eliminated": false,
+      "mat_flipped": false,
+      "challenges_won": 0,
+      "stack_count": 1,
+      "hand_count": 3
+    }
+  ],
+  "table": {
+    "total_discs_on_mats": 5,
+    "challenger": null,
+    "target": null,
+    "revealed": [],
+    "bidding": {
+      "current_bid": 3,
+      "current_bidder": 1,
+      "passed": [
+        0
+      ]
+    },
+    "penalty": null,
+    "last_chance": {
+      "enabled": false,
+      "status": "disabled",
+      "holder": null
+    }
+  },
+  "self": {
+    "player_id": 2,
+    "hand": [
+      "flower",
+      "flower",
+      "skull"
+    ],
+    "legal_actions": [
+      {
+        "action": "Bid",
+        "args": {
+          "k": {
+            "min": 4,
+            "max": 5
+          }
+        }
+      },
+      {
+        "action": "Pass",
+        "args": {}
+      }
+    ]
+  }
+}

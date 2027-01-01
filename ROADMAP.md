@@ -115,10 +115,10 @@
 
 ### 3.2 Vues filtrées (`internal/view`)
 
-- [ ] Construire `GameView` : `state`, `round_number`, `first_player`, `expected_actors`, `winner`, `end_reason`, `players`, `table`, `self`.
-- [ ] Implémenter les sections par état (`bidding`, `reveal`, `penalty`, `last_chance`), `legal_actions` structurées, compteurs, `revealed`.
-- [ ] Implémenter les règles de visibilité : `self.hand` selon l'état (dont `PENALTY` propre/adverse), piles jamais exposées, `DiscDiscarded.disc` uniquement au Challenger.
-- [ ] Tests de filtrage par état/joueur, tests de non-fuite d'information cachée, golden tests.
+- [x] Construire `GameView` : `state`, `round_number`, `first_player`, `expected_actors`, `winner`, `end_reason`, `players`, `table`, `self`.
+- [x] Implémenter les sections par état (`bidding`, `reveal`, `penalty`, `last_chance`), `legal_actions` structurées, compteurs, `revealed`.
+- [x] Implémenter les règles de visibilité : `self.hand` selon l'état (dont `PENALTY` propre/adverse), piles jamais exposées, `DiscDiscarded.disc` uniquement au Challenger.
+- [x] Tests de filtrage par état/joueur, tests de non-fuite d'information cachée, golden tests.
 
 ### 3.3 Lobby (`internal/lobby`)
 

@@ -1,0 +1,76 @@
+{
+  "state": "ROUND_PREP",
+  "round_number": 1,
+  "first_player": 0,
+  "expected_actors": [
+    0,
+    1,
+    2
+  ],
+  "winner": null,
+  "end_reason": null,
+  "players": [
+    {
+      "id": 0,
+      "username": "alice",
+      "eliminated": false,
+      "mat_flipped": false,
+      "challenges_won": 0,
+      "stack_count": 0,
+      "hand_count": 4
+    },
+    {
+      "id": 1,
+      "username": "bob",
+      "eliminated": false,
+      "mat_flipped": false,
+      "challenges_won": 0,
+      "stack_count": 0,
+      "hand_count": 4
+    },
+    {
+      "id": 2,
+      "username": "carol",
+      "eliminated": false,
+      "mat_flipped": false,
+      "challenges_won": 0,
+      "stack_count": 0,
+      "hand_count": 4
+    }
+  ],
+  "table": {
+    "total_discs_on_mats": 0,
+    "challenger": null,
+    "target": null,
+    "revealed": [],
+    "bidding": null,
+    "penalty": null,
+    "last_chance": {
+      "enabled": false,
+      "status": "disabled",
+      "holder": null
+    }
+  },
+  "self": {
+    "player_id": 1,
+    "hand": [
+      "flower",
+      "flower",
+      "flower",
+      "skull"
+    ],
+    "legal_actions": [
+      {
+        "action": "PlaceInitialDisc",
+        "args": {
+          "disc": {
+            "enum": [
+              "flower",
+              "skull"
+            ]
+          }
+        }
+      }
+    ]
+  }
+}
