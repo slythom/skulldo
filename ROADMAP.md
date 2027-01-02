@@ -129,8 +129,8 @@
 
 ### 3.4 Session (`internal/session`)
 
-- [ ] Implémenter l'acteur de room : boîte aux lettres unique, registre global, sérialisation des opérations, `seq` monotone.
-- [ ] Implémenter le traitement des actions/forfait : validation, appel moteur, diffusion événements puis vues, `GAME_END` → `LOBBY`, rematch.
+- [x] Implémenter l'acteur de room : boîte aux lettres unique, registre global, sérialisation des opérations, `seq` monotone.
+- [x] Implémenter le traitement des actions/forfait : validation, appel moteur, diffusion événements puis vues, `GAME_END` → `LOBBY`, rematch.
 - [ ] Implémenter présence/déconnexion : `connected`, délai de grâce 60 s, `disconnect_epoch`, suspension/reprise des timers, TTL non-éliminés en `IN_GAME` / membres en `LOBBY`, `room_closed`.
 - [ ] Implémenter les actions par défaut d'un acteur attendu éliminé (`DesignateFirstPlayer` suivant, `PickDiscToDiscard(0)`).
 - [ ] Implémenter la révocation `reset_password` : fermeture des autres WS `4003`, détachement de la room, grâce.

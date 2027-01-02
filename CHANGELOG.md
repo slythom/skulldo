@@ -32,6 +32,8 @@ et le projet suit le [Semantic Versioning](https://semver.org/lang/fr/).
 - Tests de vues : tous les états, actions légales, visibilité/main selon `PENALTY`, non-fuite d’information cachée, golden files et couverture ≥ 85 %.
 - Lobby `internal/lobby` : modèle de room et gestionnaire, codes à 6 caractères avec alphabet sans ambiguïté, unicité/collisions, limite `max_rooms`, création/join/leave/kick/update, renumérotation des sièges, transfert d’hôte, règles partielles et conditions de `start_game`.
 - Tests lobby : codes et collisions, erreurs (`ROOM_*`, `NOT_HOST`, `INVALID_RULES`, `PLAYERS_DISCONNECTED`, `SERVER_BUSY`), transfert d’hôte, présence et couverture ≥ 85 %.
+- Session (cœur) `internal/session` : registre global routeur, acteur de room sérialisé par boîte aux lettres, `seq` monotone, orchestration lobby/moteur, traitement des actions et du forfait, validation ordonnée, diffusion des événements puis vues filtrées, retour `GAME_END` → `LOBBY` et rematch.
+- Tests session (cœur) : création/join/start, flux d’actions, erreurs sans consommation de `seq`, forfait, fin de partie/rematch, concurrence et couverture ≥ 85 %.
 
 ### Changed
 
